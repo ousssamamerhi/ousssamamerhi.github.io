@@ -54,6 +54,9 @@
   .log { background: #fff; border: 1px solid var(--line); padding: 8px; max-height: 420px; overflow: auto; font-family: Consolas, monospace; font-size: 12px; white-space: pre-wrap; min-height: 40px; }
   .hidden { display: none !important; }
   .signin { max-width: 520px; margin: 40px auto; }
+  button.big { width: 100%; padding: 11px; font-size: 16px; margin-top: 6px; }
+  .fold summary { cursor: pointer; font-size: 15px; }
+  .fold[open] summary { margin-bottom: 8px; }
   .topbar { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
   progress { width: 420px; max-width: 100%; }
   code { background: #eef3f5; padding: 0 4px; border-radius: 3px; }
@@ -63,18 +66,26 @@
 <div class="wrap">
 
   <!-- ===================== SIGN IN ===================== -->
-  <div id="signin" class="card signin hidden">
-    <h1>AGOL Status Cascade</h1>
-    <div class="note">Sign in to ArcGIS Online or your ArcGIS Enterprise portal. Your password is sent only to the portal and is not stored.</div>
-    <label class="f"><span>Portal URL</span><input id="si-portal" type="url" class="full" placeholder="https://www.arcgis.com or https://ims.unmas.org/portal"></label>
-    <label class="f"><span>Username</span><input id="si-user" type="text" class="full" autocomplete="username"></label>
-    <label class="f"><span>Password</span><input id="si-pass" type="password" class="full" autocomplete="current-password"></label>
-    <div class="row"><button id="si-go" class="primary">Sign in</button><span id="si-status" class="small"></span></div>
-    <details id="si-oauth-box" style="margin-top:10px">
-      <summary class="muted small">Sign in with ArcGIS (OAuth) – for SSO / MFA accounts</summary>
-      <label class="f"><span>Client ID</span><input id="si-client" type="text" class="full" placeholder="App Client ID registered on the portal"></label>
-      <div class="note">The app's redirect URL must include this page's address: <code id="si-redirect"></code></div>
-      <button id="si-oauth">Sign in with ArcGIS</button>
+  <div id="signin" class="signin hidden">
+    <div class="card">
+      <h1>AGOL Status Cascade</h1>
+      <div class="note" style="font-size:13px">Sign in with your ArcGIS account. You will be taken to the ArcGIS sign-in page
+        (username and password, or GitHub, Facebook, Google, Apple or your organisation's login) and brought back here.</div>
+      <button id="si-oauth" class="primary big">Sign in with ArcGIS</button>
+      <div id="si-status" class="small" style="margin-top:8px"></div>
+    </div>
+    <details class="card fold" id="si-org-box">
+      <summary>Your ArcGIS organisation's URL <span class="muted small">(ArcGIS Enterprise portals only)</span></summary>
+      <label class="f"><span>Portal URL</span><input id="si-portal" type="url" class="full" placeholder="https://www.arcgis.com or https://ims.unmas.org/portal"></label>
+      <label class="f"><span>Client ID</span><input id="si-client" type="text" class="full" placeholder="App Client ID registered on that portal"></label>
+      <div class="note">The app on the portal must have this page as a redirect URL: <code id="si-redirect"></code></div>
+    </details>
+    <details class="card fold">
+      <summary>Use a username and password here instead</summary>
+      <div class="note">For portals where you have no Client ID. Your password goes only to the portal above and is not stored.</div>
+      <label class="f"><span>Username</span><input id="si-user" type="text" class="full" autocomplete="username"></label>
+      <label class="f"><span>Password</span><input id="si-pass" type="password" class="full" autocomplete="current-password"></label>
+      <button id="si-go">Sign in</button>
     </details>
   </div>
 
