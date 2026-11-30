@@ -6,7 +6,17 @@
 <title>AGOL Status Cascade</title>
 <!-- Optional: a config.js next to this file can set
      window.APP_CONFIG = { clientId: "YOUR_ARCGIS_CLIENT_ID", portalUrl: "https://www.arcgis.com" }; -->
-<script>window.APP_CONFIG = window.APP_CONFIG || {};</script>
+<script>
+  // ▼▼ Your portals. Each one needs the Client ID of an app registered ON THAT portal. ▼▼
+  //    Leave clientId empty to sign in to that portal with username + password instead.
+  window.APP_CONFIG = {
+    portals: [
+      { name: "ArcGIS Online",     url: "https://www.arcgis.com",       clientId: "" },
+      { name: "ArcGIS Enterprise", url: "https://ims.unmas.org/portal", clientId: "" }
+    ]
+  };
+</script>
+<script src="../config.js" onerror="void 0"></script>
 <script src="config.js" onerror="void 0"></script>
 <style>
   :root { --muted:#5a6a73; --line:#d8e0e4; --teal:#0b6b72; --navy:#365a8c; --bad:#b0271f; --ok:#2c7a4c; --warn:#9a6200; }
@@ -181,7 +191,14 @@ const SYS_NAMES = new Set(["objectid", "fid", "oid", "globalid", "shape", "shape
 const SAVE_PREFIX = "status_cascade:";
 const SESSION_KEY = "status_cascade_session";
 const OAUTH_KEY = "status_cascade_oauth";
-const CFG = window.APP_CONFIG || window.CONFIG || {};
+// Client ID from APP_CONFIG, or from a config.js that uses another common name
+const CFG = (() => {
+  const a = window.APP_CONFIG || {}, b = window.CONFIG || window.config || {};
+  return {
+    clientId: a.clientId || b.clientId || b.CLIENT_ID || window.CLIENT_ID || window.clientId || "",
+    portalUrl: a.portalUrl || b.portalUrl || b.PORTAL_URL || window.PORTAL_URL || "https://www.arcgis.com",
+  };
+})();
 
 // ---------------------------------------------------------------- DOM helpers
 const $ = id => document.getElementById(id);
@@ -268,6 +285,7 @@ function normPortal(u) {
 async function signInPassword() {
   const portal = normPortal($("si-portal").value), user = $("si-user").value.trim(), pw = $("si-pass").value;
   const st = $("si-status");
+  st.scrollIntoView({ block: "nearest" });
   if (!user || !pw) { st.innerHTML = "<span class='err'>Enter your username and password.</span>"; return; }
   st.innerHTML = "<span class='muted'>Signing in…</span>";
   try {
@@ -290,7 +308,11 @@ function redirectUri() { return location.origin + location.pathname; }
 
 async function signInOAuth() {
   const portal = normPortal($("si-portal").value), clientId = $("si-client").value.trim();
-  if (!clientId) { $("si-status").innerHTML = "<span class='err'>Enter the app Client ID.</span>"; return; }
+  if (!clientId) {
+    $("si-org-box").open = true;
+    $("si-status").innerHTML = "<span class='err'>This page has no ArcGIS Client ID yet. Enter it under “Your ArcGIS organisation's URL”, or add it to the file.</span>";
+    return;
+  }
   const verifier = b64url(crypto.getRandomValues(new Uint8Array(48)));
   const challenge = b64url(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)));
   sessionStorage.setItem(OAUTH_KEY, JSON.stringify({ portal, clientId, verifier }));
@@ -338,10 +360,10 @@ function signOut() {
 function showSignIn(msg) {
   $("app").classList.add("hidden");
   $("signin").classList.remove("hidden");
-  $("si-portal").value = $("si-portal").value || CFG.portalUrl || "https://www.arcgis.com";
-  $("si-client").value = $("si-client").value || CFG.clientId || window.CLIENT_ID || "";
+  $("si-portal").value = $("si-portal").value || CFG.portalUrl;
+  $("si-client").value = $("si-client").value || CFG.clientId;
   $("si-redirect").textContent = redirectUri();
-  if (CFG.clientId || window.CLIENT_ID) $("si-oauth-box").open = true;
+  if (!CFG.clientId) $("si-org-box").open = true;
   if (msg) $("si-status").innerHTML = `<span class='err'>${esc(msg)}</span>`;
 }
 
