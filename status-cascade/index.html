@@ -11,8 +11,11 @@
   //    Leave clientId empty to sign in to that portal with username + password instead.
   window.APP_CONFIG = {
     portals: [
-      { name: "ArcGIS Online",     url: "https://www.arcgis.com",       clientId: "" },
-      { name: "ArcGIS Enterprise", url: "https://ims.unmas.org/portal", clientId: "" }
+      // NPA's own ArcGIS Online page (NPA email / "Enterprise login" and partner logins).
+      // Replace YOUR-ORG with the address you see in the browser on NPA's sign-in page, e.g. https://npa.maps.arcgis.com
+      { name: "NPA ArcGIS Online", url: "https://YOUR-ORG.maps.arcgis.com", clientId: "" },
+      { name: "ArcGIS Online",     url: "https://www.arcgis.com",           clientId: "" },
+      { name: "ArcGIS Enterprise", url: "https://ims.unmas.org/portal",     clientId: "" }
     ]
   };
 </script>
@@ -198,13 +201,19 @@ const CFG = (() => {
   const a = window.APP_CONFIG || {}, b = window.CONFIG || window.config || {};
   const oldId = a.clientId || b.clientId || b.CLIENT_ID || window.CLIENT_ID || window.clientId || "";
   const oldUrl = a.portalUrl || b.portalUrl || b.PORTAL_URL || window.PORTAL_URL || "https://www.arcgis.com";
-  let portals = (a.portals || []).map(p => ({ name: p.name || p.url, url: normPortal(p.url), clientId: p.clientId || "" }));
+  let portals = (a.portals || []).filter(p => p.url && !/YOUR-ORG/i.test(p.url))
+    .map(p => ({ name: p.name || p.url, url: normPortal(p.url), clientId: p.clientId || "" }));
   if (!portals.length) portals = [{ name: "ArcGIS Online", url: "https://www.arcgis.com", clientId: "" }];
   if (oldId) {
     const t = portals.find(p => p.url === normPortal(oldUrl)) || portals.find(p => /arcgis\.com$/i.test(p.url));
     if (t && !t.clientId) t.clientId = oldId;
     else if (!t) portals.unshift({ name: "ArcGIS", url: normPortal(oldUrl), clientId: oldId });
   }
+  // An app registered in ArcGIS Online works for every ArcGIS Online address (www.arcgis.com and any
+  // org.maps.arcgis.com), so ArcGIS Online entries without their own Client ID share one.
+  const isOnline = u => /(^https:\/\/www\.arcgis\.com$)|(\.maps\.arcgis\.com$)|(^https:\/\/arcgis\.com$)/i.test(u);
+  const onlineId = (portals.find(p => isOnline(p.url) && p.clientId) || {}).clientId;
+  if (onlineId) for (const p of portals) if (isOnline(p.url) && !p.clientId) p.clientId = onlineId;
   return { portals };
 })();
 
@@ -317,6 +326,8 @@ function redirectUri() { return location.origin + location.pathname; }
 async function signInOAuth(portal, clientId) {
   portal = normPortal(portal || $("si-portal").value);
   clientId = String(clientId ?? $("si-client").value).trim();
+  if (!clientId && /arcgis\.com$/i.test(portal))   // any ArcGIS Online org can use the ArcGIS Online Client ID
+    clientId = (CFG.portals.find(p => /arcgis\.com$/i.test(p.url) && p.clientId) || {}).clientId || "";
   if (!clientId) {
     $("si-org-box").open = true;
     $("si-status").innerHTML = "<span class='err'>Enter the Client ID of an app registered on that portal.</span>";
