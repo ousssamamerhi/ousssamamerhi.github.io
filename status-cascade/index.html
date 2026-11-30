@@ -13,8 +13,8 @@
     portals: [
       // NPA's own ArcGIS Online page (NPA email / "Enterprise login" and partner logins).
       // Replace YOUR-ORG with the address you see in the browser on NPA's sign-in page, e.g. https://npa.maps.arcgis.com
-      { name: "NPA ArcGIS Online", url: "https://YOUR-ORG.maps.arcgis.com", clientId: "" },
-      { name: "ArcGIS Online",     url: "https://www.arcgis.com",           clientId: "" },
+      { name: "NPA ArcGIS Online", url: "https://npaid.maps.arcgis.com",    clientId: "kvsBqVn3Nu1XHpvw" },
+      { name: "ArcGIS Online",     url: "https://www.arcgis.com",           clientId: "kvsBqVn3Nu1XHpvw" },
       { name: "ArcGIS Enterprise", url: "https://ims.unmas.org/portal",     clientId: "" }
     ]
   };
@@ -207,7 +207,8 @@ const SESSION_KEY = "status_cascade_session";
 const OAUTH_KEY = "status_cascade_oauth";
 // Portals from APP_CONFIG; a Client ID from an older config.js (single clientId) fills ArcGIS Online if empty
 const CFG = (() => {
-  const a = window.APP_CONFIG || {}, b = window.CONFIG || window.config || {};
+  const a = window.APP_CONFIG || {}, b = window.CONFIG || window.config || {}, fm = window.FM_CONFIG || {};
+  if (!b.clientId && fm.appId) { b.clientId = fm.appId; b.portalUrl = b.portalUrl || fm.portalUrl; }
   const oldId = a.clientId || b.clientId || b.CLIENT_ID || window.CLIENT_ID || window.clientId || "";
   const oldUrl = a.portalUrl || b.portalUrl || b.PORTAL_URL || window.PORTAL_URL || "https://www.arcgis.com";
   let portals = (a.portals || []).filter(p => p.url && !/YOUR-ORG/i.test(p.url))
