@@ -69,6 +69,7 @@
   .signin { max-width: 520px; margin: 40px auto; }
   button.big { width: 100%; padding: 11px; font-size: 16px; margin-top: 6px; }
   .fold summary { cursor: pointer; font-size: 15px; }
+  .orgbox { border: 1px solid var(--line); border-radius: 6px; padding: 10px; margin-top: 10px; background: #f8fafb; }
   .fold[open] summary { margin-bottom: 8px; }
   .topbar { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
   progress { width: 420px; max-width: 100%; }
@@ -85,6 +86,14 @@
       <div class="note" style="font-size:13px">Sign in with your ArcGIS account. You will be taken to the ArcGIS sign-in page
         (username and password, or GitHub, Facebook, Google, Apple or your organisation's login) and brought back here.</div>
       <div id="si-buttons"></div>
+      <div class="orgbox">
+        <div><b>Your organisation's ArcGIS Online</b> <span class="muted small">(e.g. NPA – for organisation email logins)</span></div>
+        <div class="row" style="flex-wrap:nowrap">
+          <span class="muted">https://</span><input id="si-orgname" type="text" style="flex:1;min-width:80px" placeholder="npa">
+          <span class="muted">.maps.arcgis.com</span>
+        </div>
+        <button id="si-orgbtn" class="big">Sign in with my organisation</button>
+      </div>
       <div id="si-status" class="small" style="margin-top:8px"></div>
     </div>
     <details class="card fold" id="si-org-box">
@@ -329,8 +338,11 @@ async function signInOAuth(portal, clientId) {
   if (!clientId && /arcgis\.com$/i.test(portal))   // any ArcGIS Online org can use the ArcGIS Online Client ID
     clientId = (CFG.portals.find(p => /arcgis\.com$/i.test(p.url) && p.clientId) || {}).clientId || "";
   if (!clientId) {
-    $("si-org-box").open = true;
-    $("si-status").innerHTML = "<span class='err'>Enter the Client ID of an app registered on that portal.</span>";
+    $("si-status").innerHTML = /arcgis\.com$/i.test(portal)
+      ? "<span class='err'>This page has no ArcGIS Online Client ID yet, so the ArcGIS sign-in page (and organisation email logins) " +
+        "cannot open. Add the Client ID at the top of index.html. Until then, ArcGIS usernames can use the username and password form below.</span>"
+      : "<span class='err'>Enter the Client ID of an app registered on that portal under “Another ArcGIS organisation or portal”.</span>";
+    if (!/arcgis\.com$/i.test(portal)) $("si-org-box").open = true; else { $("si-pw-box").open = true; $("si-pw-portal").value = portal; }
     return;
   }
   const verifier = b64url(crypto.getRandomValues(new Uint8Array(48)));
@@ -391,13 +403,15 @@ function showSignIn(msg) {
         // no Client ID for this portal: use the username + password form for it
         $("si-pw-portal").value = p.url;
         $("si-pw-box").open = true;
-        $("si-status").innerHTML = `<span class='muted'>Enter your ${esc(p.name)} username and password below.</span>`;
+        $("si-status").innerHTML = `<span class='err'>No Client ID is set for ${esc(p.name)} in index.html, so its own sign-in page ` +
+          `(and organisation email logins) can't open. ArcGIS usernames can sign in below.</span>`;
         $("si-user").focus();
       } },
       h("div", {}, `Sign in with ${p.name}`), h("div", { class: "small", style: "opacity:.8;font-weight:normal" }, host));
     return btn;
   }));
   if (!$("si-pw-portal").value) $("si-pw-portal").value = last || CFG.portals[0].url;
+  $("si-orgname").value = $("si-orgname").value || localStorage.getItem("status_cascade_org") || "";
   if (msg) $("si-status").innerHTML = `<span class='err'>${esc(msg)}</span>`;
 }
 
@@ -1457,6 +1471,15 @@ function wire() {
   $("si-go").onclick = signInPassword;
   $("si-pass").addEventListener("keydown", e => { if (e.key === "Enter") signInPassword(); });
   $("si-oauth").onclick = () => signInOAuth();
+  const orgSignIn = () => {
+    let v = $("si-orgname").value.trim().replace(/^https?:\/\//i, "").replace(/\/.*$/, "");
+    if (!v) { $("si-status").innerHTML = "<span class='err'>Type your organisation's short name, e.g. npa.</span>"; $("si-orgname").focus(); return; }
+    const host = v.includes(".") ? v : `${v}.maps.arcgis.com`;
+    localStorage.setItem("status_cascade_org", v);
+    signInOAuth("https://" + host, (CFG.portals.find(p => /arcgis\.com$/i.test(p.url) && p.clientId) || {}).clientId || "");
+  };
+  $("si-orgbtn").onclick = orgSignIn;
+  $("si-orgname").addEventListener("keydown", e => { if (e.key === "Enter") orgSignIn(); });
   $("signout").onclick = signOut;
   setOptions($("p-scope"), SCOPES, "mine_shared");
   $("p-scope").onchange = searchItems;
