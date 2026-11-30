@@ -1,0 +1,1429 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AGOL Status Cascade</title>
+<!-- Optional: a config.js next to this file can set
+     window.APP_CONFIG = { clientId: "YOUR_ARCGIS_CLIENT_ID", portalUrl: "https://www.arcgis.com" }; -->
+<script>window.APP_CONFIG = window.APP_CONFIG || {};</script>
+<script src="config.js" onerror="void 0"></script>
+<style>
+  :root { --muted:#5a6a73; --line:#d8e0e4; --teal:#0b6b72; --navy:#365a8c; --bad:#b0271f; --ok:#2c7a4c; --warn:#9a6200; }
+  * { box-sizing: border-box; }
+  body { font-family: Arial, Helvetica, sans-serif; margin: 0; background: #f5f7f8; color: #1d2a30; font-size: 14px; }
+  .wrap { max-width: 1200px; margin: 0 auto; padding: 18px; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  h2 { font-size: 16px; margin: 18px 0 8px; padding-top: 12px; border-top: 1px solid var(--line); }
+  .muted { color: var(--muted); }
+  .small { font-size: 12px; }
+  .note { color: var(--muted); font-size: 12px; margin: 4px 0 8px; line-height: 1.4; }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 6px; padding: 12px; margin: 8px 0; }
+  .rule { border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; margin: 8px 0; background: #fcfdfd; }
+  .rhead { display: flex; justify-content: space-between; align-items: center; }
+  .rtitle { font-size: 14px; }
+  .row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 4px 0; }
+  .setrow { margin-left: 16px; }
+  label.f { display: block; margin: 6px 0; }
+  label.f > span { display: inline-block; min-width: 90px; color: var(--muted); }
+  input[type=text], input[type=password], input[type=url], select, textarea {
+    font: inherit; padding: 5px 7px; border: 1px solid #b9c6cc; border-radius: 4px; background: #fff; max-width: 100%; }
+  textarea.sql { width: 90%; font-family: Consolas, monospace; font-size: 12px; }
+  .full { width: 100%; }
+  .w160 { width: 160px; } .w210 { width: 210px; } .w260 { width: 260px; } .w300 { width: 300px; } .w320 { width: 320px; } .w400 { width: 400px; }
+  .combo input { width: 260px; }
+  button { font: inherit; padding: 5px 12px; border: 1px solid #b9c6cc; border-radius: 4px; background: #fff; cursor: pointer; }
+  button:hover:not(:disabled) { background: #eef3f5; }
+  button:disabled { opacity: .5; cursor: default; }
+  button.primary { background: var(--teal); border-color: var(--teal); color: #fff; }
+  button.info { background: #17a2b8; border-color: #17a2b8; color: #fff; }
+  button.danger { background: var(--bad); border-color: var(--bad); color: #fff; }
+  button.icon { padding: 4px 9px; }
+  .segs { display: inline-flex; margin: 4px 0; }
+  .seg { border-radius: 0; width: 220px; }
+  .seg:first-child { border-radius: 4px 0 0 4px; } .seg:last-child { border-radius: 0 4px 4px 0; border-left: 0; }
+  .seg.on { background: #dde7ea; font-weight: 600; }
+  .grid { display: grid; grid-template-columns: 8% 34% 24% 34%; gap: 4px 8px; border-bottom: 1px solid var(--line); padding: 6px 0; align-items: start; }
+  .gh { color: var(--muted); text-transform: uppercase; font-size: 11px; font-weight: 700; }
+  .badge { font-size: 11px; border: 1px solid; border-radius: 8px; padding: 0 6px; }
+  .chip { font-weight: 600; padding: 1px 8px; border-radius: 10px; font-size: 12px; display: inline-block; }
+  .chip.ok { background: #e3f2e9; color: var(--ok); } .chip.warn { background: #fbf0d9; color: var(--warn); } .chip.bad { background: #fbe6e4; color: var(--bad); }
+  .l-bad { color: var(--bad); font-size: 12px; } .l-warn { color: var(--warn); font-size: 12px; } .l-muted { color: var(--muted); font-size: 12px; }
+  .err { color: var(--bad); } .ok { color: var(--ok); }
+  .hint { color: var(--muted); font-size: 11px; }
+  .log { background: #fff; border: 1px solid var(--line); padding: 8px; max-height: 420px; overflow: auto; font-family: Consolas, monospace; font-size: 12px; white-space: pre-wrap; min-height: 40px; }
+  .hidden { display: none !important; }
+  .signin { max-width: 520px; margin: 40px auto; }
+  .topbar { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+  progress { width: 420px; max-width: 100%; }
+  code { background: #eef3f5; padding: 0 4px; border-radius: 3px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- ===================== SIGN IN ===================== -->
+  <div id="signin" class="card signin hidden">
+    <h1>AGOL Status Cascade</h1>
+    <div class="note">Sign in to ArcGIS Online or your ArcGIS Enterprise portal. Your password is sent only to the portal and is not stored.</div>
+    <label class="f"><span>Portal URL</span><input id="si-portal" type="url" class="full" placeholder="https://www.arcgis.com or https://ims.unmas.org/portal"></label>
+    <label class="f"><span>Username</span><input id="si-user" type="text" class="full" autocomplete="username"></label>
+    <label class="f"><span>Password</span><input id="si-pass" type="password" class="full" autocomplete="current-password"></label>
+    <div class="row"><button id="si-go" class="primary">Sign in</button><span id="si-status" class="small"></span></div>
+    <details id="si-oauth-box" style="margin-top:10px">
+      <summary class="muted small">Sign in with ArcGIS (OAuth) – for SSO / MFA accounts</summary>
+      <label class="f"><span>Client ID</span><input id="si-client" type="text" class="full" placeholder="App Client ID registered on the portal"></label>
+      <div class="note">The app's redirect URL must include this page's address: <code id="si-redirect"></code></div>
+      <button id="si-oauth">Sign in with ArcGIS</button>
+    </details>
+  </div>
+
+  <!-- ===================== APP ===================== -->
+  <div id="app" class="hidden">
+    <div class="topbar">
+      <div>
+        <h1>AGOL Status Cascade</h1>
+        <div class="muted" id="who"></div>
+      </div>
+      <button id="signout">Sign out</button>
+    </div>
+
+    <!-- Step 1 -->
+    <div class="card">
+      <b style="font-size:14px">Main layer or table · its status drives the related records</b>
+      <div class="row" style="margin-top:8px"><input id="p-q" type="text" style="flex:1" placeholder="Search by title or tag (leave empty to list everything in the chosen place)"><button id="p-search">Search</button></div>
+      <label class="f"><span>Look in</span><select id="p-scope" class="w400"></select></label>
+      <label class="f"><span>Item</span><select id="p-items" class="full"></select></label>
+      <label class="f"><span>Main</span><select id="p-sub" class="full"></select></label>
+      <input id="p-direct" type="text" class="full" placeholder="…or paste a layer/table URL or item ID">
+      <div class="row" style="margin-top:8px"><button id="p-load" class="primary">✔ Use as main layer</button></div>
+      <div id="p-status" class="small"></div>
+    </div>
+
+    <!-- Step 2 -->
+    <div id="step2" class="hidden">
+      <h2>Step 2 · Rules and related layers</h2>
+      <div class="card">
+        <b>Rules</b>
+        <div class="note">Each rule says which main records count and what their related records get. For example: when
+          <i>report_status equals approved_IM</i>, set related <i>report_status</i> to <i>approved_IM</i>, <i>approved_by</i> to
+          <i>Alaa</i> and <i>approval_date</i> to <i>today</i>; or set a related field to <i>the value of main field</i> to copy it
+          from the main record. <b>Add field</b> sets more fields in the same rule. Use <i>only if related … is now</i>
+          (comma-separated values) to change only related records that currently have one of those values. For dates type
+          <i>today</i>, <i>now</i> or a date like 2026-10-21; type <i>NULL</i> to clear a field. Empty main values are not copied.
+          When two rules set the same field on the same record, the later rule wins.</div>
+        <div id="rules"></div>
+        <button id="add-rule">＋ Add rule</button>
+      </div>
+      <div class="card">
+        <b>Related layers and tables to update</b>
+        <div class="note">A layer can be ticked when it has at least one of the fields the rules set. Unticked ones are still followed to reach the levels below them.</div>
+        <label class="row"><input id="origin-only" type="checkbox" checked> Only child records (the main layer is the parent of the relationship)</label>
+        <label class="row"><input id="recursive" type="checkbox" checked> Also include related records of related records (all levels)</label>
+        <div class="row">Never change related records whose <select id="skip-field" class="w260"></select>
+          is one of <input id="skip-vals" type="text" class="w300" placeholder="comma separated, e.g. rejected_IM"></div>
+        <div class="row"><button id="btn-refresh">⟳ Refresh related list</button><button id="btn-all">Select all</button><button id="btn-none">Select none</button></div>
+        <div class="grid"><span class="gh">Update</span><span class="gh">Layer / table</span><span class="gh">Relationship</span><span class="gh">Check</span></div>
+        <div id="rel-box"></div>
+      </div>
+    </div>
+
+    <!-- Step 3 -->
+    <div id="step3" class="hidden">
+      <h2>Step 3 · Check and apply</h2>
+      <div class="note" style="font-size:13px">Preview counts the related records that would change, without changing anything. Apply updates them.
+        Records that already have the values are left alone, so running it again is safe. Dates set to <i>today</i> or <i>now</i>
+        are only written when a record changes for another reason, or when the date is still empty.</div>
+      <div class="row">
+        <button id="btn-save">💾 Save settings</button>
+        <select id="saved" class="w300"></select>
+        <button id="btn-loadset">📂 Load settings</button>
+        <button id="btn-export">⬇ Export settings file</button>
+        <button id="btn-import">⬆ Import settings file</button>
+        <input id="import-file" type="file" accept=".json,application/json" class="hidden">
+      </div>
+      <label class="row"><input id="confirm" type="checkbox"> I checked the preview and have a backup / tested on a copy</label>
+      <div class="row"><button id="btn-preview" class="info">👁 Preview (no changes)</button><button id="btn-run" class="danger">Apply</button></div>
+      <progress id="progress" value="0" max="1" class="hidden"></progress>
+      <div id="log" class="log"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+"use strict";
+// =====================================================================
+//  AGOL Status Cascade – web version (ArcGIS REST API, no server needed)
+//  1) Pick the main layer or table
+//  2) Add rules: when the main record matches → set related fields
+//     [+ Add field] only if related <field> is now <values>
+//     Then tick which related layers / tables get them
+//  3) Preview, then apply
+// =====================================================================
+const DEFAULT_FIELD = "report_status";
+const DEFAULT_VALUE = "approved_IM";
+const BATCH = 200;
+const NUM_TYPES = new Set(["SmallInteger", "Integer", "BigInteger", "Single", "Double"]);
+const DATE_TYPES = new Set(["Date", "DateOnly", "TimestampOffset"]);
+const SYS_NAMES = new Set(["objectid", "fid", "oid", "globalid", "shape", "shape__area", "shape__length", "creationdate",
+  "creator", "editdate", "editor", "created_user", "created_date", "last_edited_user", "last_edited_date"]);
+const SAVE_PREFIX = "status_cascade:";
+const SESSION_KEY = "status_cascade_session";
+const OAUTH_KEY = "status_cascade_oauth";
+const CFG = window.APP_CONFIG || window.CONFIG || {};
+
+// ---------------------------------------------------------------- DOM helpers
+const $ = id => document.getElementById(id);
+function h(tag, attrs, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v === undefined || v === null || v === false) continue;
+    if (k === "class") el.className = v;
+    else if (k === "style") el.style.cssText = v;
+    else if (k === "html") el.innerHTML = v;
+    else if (k.startsWith("on") && typeof v === "function") el.addEventListener(k.slice(2), v);
+    else el.setAttribute(k, v === true ? "" : v);
+  }
+  for (const k of kids.flat()) if (k !== null && k !== undefined && k !== false) el.append(k instanceof Node ? k : String(k));
+  return el;
+}
+function esc(s) {
+  return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+// <select> whose option values can be any JS value
+function setOptions(sel, opts, value) {
+  sel._vals = opts.map(o => o.value);
+  sel.replaceChildren(...opts.map((o, i) => h("option", { value: String(i) }, o.label)));
+  if (value !== undefined) selVal(sel, value);
+}
+function getSel(sel) { const i = sel.selectedIndex; return (i < 0 || !sel._vals) ? null : sel._vals[i]; }
+function selVal(sel, v) { const i = (sel._vals || []).findIndex(x => x === v); if (i >= 0) sel.selectedIndex = i; return i >= 0; }
+function selValues(sel) { return [...sel.options].filter(o => o.selected).map(o => sel._vals[+o.value]); }
+let _dl = 0;
+function combo(placeholder, opts = [], value = "") {
+  const id = "dl" + (++_dl);
+  const dl = h("datalist", { id });
+  const input = h("input", { type: "text", list: id, placeholder });
+  input.value = value;
+  const wrap = h("span", { class: "combo" }, input, dl);
+  wrap.input = input;
+  wrap.setOpts = o => dl.replaceChildren(...o.map(x => h("option", { value: String(x) })));
+  wrap.setOpts(opts);
+  return wrap;
+}
+function line(cls, text) { return `<div class="${cls}">${esc(text)}</div>`; }
+function splitLower(s) { return String(s || "").split(",").map(x => x.trim().toLowerCase()).filter(Boolean); }
+function normUrl(u) { return String(u || "").trim().split("?")[0].replace(/\/+$/, ""); }
+
+// ---------------------------------------------------------------- session + REST
+const S = { portal: null, token: null, expires: 0, user: null };
+function sharing() { return S.portal + "/sharing/rest"; }
+
+async function rest(url, params = {}, method, noToken) {
+  const p = new URLSearchParams();
+  for (const [k, v] of Object.entries({ f: "json", ...params })) {
+    if (v === undefined || v === null) continue;
+    p.append(k, typeof v === "object" ? JSON.stringify(v) : String(v));
+  }
+  if (S.token && !noToken) p.append("token", S.token);
+  const body = p.toString();
+  const post = method === "POST" || body.length > 1800;
+  let res;
+  try {
+    res = post ? await fetch(url, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body })
+               : await fetch(url + "?" + body);
+  } catch (e) {
+    throw new Error("Could not reach " + url.split("?")[0] + " (network error, or the server blocks requests from this web page).");
+  }
+  if (!res.ok) throw new Error(`HTTP ${res.status} from ${url}`);
+  const j = await res.json();
+  if (j && j.error) {
+    const code = j.error.code;
+    if (code === 498 || code === 499) throw new Error("Your sign-in has expired or is not valid here. Sign out and sign in again.");
+    const det = (j.error.details || []).filter(Boolean).join("; ");
+    throw new Error((j.error.message || "error") + (det ? ": " + det : ""));
+  }
+  return j;
+}
+
+function normPortal(u) {
+  let s = String(u || "").trim().replace(/\/+$/, "");
+  if (!s) s = "https://www.arcgis.com";
+  if (!/^https?:\/\//i.test(s)) s = "https://" + s;
+  s = s.replace(/\/sharing(\/rest)?$/i, "").replace(/\/home$/i, "");
+  return s;
+}
+
+async function signInPassword() {
+  const portal = normPortal($("si-portal").value), user = $("si-user").value.trim(), pw = $("si-pass").value;
+  const st = $("si-status");
+  if (!user || !pw) { st.innerHTML = "<span class='err'>Enter your username and password.</span>"; return; }
+  st.innerHTML = "<span class='muted'>Signing in…</span>";
+  try {
+    const params = { username: user, password: pw, expiration: 240 };
+    if (location.host) { params.client = "referer"; params.referer = location.host; } else { params.client = "requestip"; }
+    const t = await rest(portal + "/sharing/rest/generateToken", params, "POST", true);
+    if (!t.token) throw new Error("The portal did not return a token.");
+    await startSession(portal, t.token, t.expires || (Date.now() + 240 * 60000));
+  } catch (e) {
+    st.innerHTML = `<span class='err'>Could not sign in: ${esc(e.message)}</span>`;
+  } finally {
+    $("si-pass").value = "";
+  }
+}
+
+function b64url(buf) {
+  return btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+function redirectUri() { return location.origin + location.pathname; }
+
+async function signInOAuth() {
+  const portal = normPortal($("si-portal").value), clientId = $("si-client").value.trim();
+  if (!clientId) { $("si-status").innerHTML = "<span class='err'>Enter the app Client ID.</span>"; return; }
+  const verifier = b64url(crypto.getRandomValues(new Uint8Array(48)));
+  const challenge = b64url(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)));
+  sessionStorage.setItem(OAUTH_KEY, JSON.stringify({ portal, clientId, verifier }));
+  location.href = portal + "/sharing/rest/oauth2/authorize?" + new URLSearchParams({
+    client_id: clientId, response_type: "code", code_challenge: challenge, code_challenge_method: "S256",
+    redirect_uri: redirectUri(), expiration: "240" });
+}
+
+async function finishOAuth() {
+  const q = new URLSearchParams(location.search);
+  const saved = JSON.parse(sessionStorage.getItem(OAUTH_KEY) || "null");
+  if (!saved || !(q.get("code") || q.get("error"))) return false;
+  sessionStorage.removeItem(OAUTH_KEY);
+  history.replaceState(null, "", redirectUri());
+  if (q.get("error")) { showSignIn(`Sign-in was cancelled or refused: ${q.get("error_description") || q.get("error")}`); return true; }
+  try {
+    const t = await rest(saved.portal + "/sharing/rest/oauth2/token", {
+      client_id: saved.clientId, grant_type: "authorization_code", code: q.get("code"),
+      redirect_uri: redirectUri(), code_verifier: saved.verifier }, "POST", true);
+    await startSession(saved.portal, t.access_token, Date.now() + (t.expires_in || 7200) * 1000);
+  } catch (e) {
+    showSignIn("Could not finish sign-in: " + e.message);
+  }
+  return true;
+}
+
+async function startSession(portal, token, expires) {
+  S.portal = portal; S.token = token; S.expires = expires;
+  const me = await rest(sharing() + "/community/self");
+  if (!me.username) throw new Error("This sign-in has no user.");
+  if (!me.groups) {
+    try { me.groups = (await rest(`${sharing()}/community/users/${encodeURIComponent(me.username)}`)).groups || []; }
+    catch (e) { me.groups = []; }
+  }
+  S.user = me;
+  sessionStorage.setItem(SESSION_KEY, JSON.stringify({ portal, token, expires }));
+  showApp();
+}
+
+function signOut() {
+  sessionStorage.removeItem(SESSION_KEY);
+  location.reload();
+}
+
+function showSignIn(msg) {
+  $("app").classList.add("hidden");
+  $("signin").classList.remove("hidden");
+  $("si-portal").value = $("si-portal").value || CFG.portalUrl || "https://www.arcgis.com";
+  $("si-client").value = $("si-client").value || CFG.clientId || window.CLIENT_ID || "";
+  $("si-redirect").textContent = redirectUri();
+  if (CFG.clientId || window.CLIENT_ID) $("si-oauth-box").open = true;
+  if (msg) $("si-status").innerHTML = `<span class='err'>${esc(msg)}</span>`;
+}
+
+// ---------------------------------------------------------------- field helpers
+const ftype = f => String((f && f.type) || "").replace("esriFieldType", "");
+const fieldsOf = layer => (layer && layer.props && layer.props.fields) || [];
+function findField(layer, name) {
+  if (!name) return null;
+  const low = String(name).toLowerCase();
+  return fieldsOf(layer).find(f => String(f.name || "").toLowerCase() === low) || null;
+}
+function codesOf(f) {
+  const d = f && f.domain;
+  if (d && d.type === "codedValue") return (d.codedValues || []).map(c => [c.code, c.name || ""]);
+  return [];
+}
+function resolveValue(f, raw) {
+  raw = String(raw).trim();
+  const codes = codesOf(f);
+  let warn = "";
+  if (codes.length) {
+    for (const [code, name] of codes) if (String(code) === raw || String(name) === raw) return [code, ""];
+    warn = `'${raw}' is not in the value list of ${f.name}; it will be saved as a raw value.`;
+  }
+  if (NUM_TYPES.has(ftype(f))) {
+    const n = Number(raw);
+    if (raw === "" || isNaN(n)) return [raw, `'${raw}' is not a number but ${f.name} is a number field.`];
+    return [n, warn];
+  }
+  return [raw, warn];
+}
+function attr(a, name) {
+  if (!a) return null;
+  if (name in a) return a[name];
+  const low = String(name).toLowerCase();
+  for (const k of Object.keys(a)) if (k.toLowerCase() === low) return a[k];
+  return null;
+}
+const kindOf = layer => String(layer.props.type || "").toLowerCase() === "table" ? "Table" : "Layer";
+function canUpdate(layer) {
+  const caps = String(layer.props.capabilities || "");
+  return !caps || caps.includes("Update");
+}
+function oidField(layer) {
+  return layer.props.objectIdField || (fieldsOf(layer).find(f => ftype(f) === "OID") || {}).name || "OBJECTID";
+}
+function fieldKind(f) {
+  const t = ftype(f);
+  if (NUM_TYPES.has(t)) return "number";
+  if (DATE_TYPES.has(t)) return "date";
+  return "text";
+}
+function isSystem(f) {
+  return ["OID", "GlobalID", "Geometry", "Blob", "Raster", "XML"].includes(ftype(f))
+    || SYS_NAMES.has(String(f.name || "").toLowerCase()) || f.editable === false;
+}
+
+// dates are JS Date objects in UTC
+function mkDate(y, mo, d, hh = 0, mi = 0, se = 0) {
+  const dt = new Date(Date.UTC(y, mo - 1, d, hh, mi, se));
+  if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== mo - 1 || dt.getUTCDate() !== d) throw new Error("bad date");
+  return dt;
+}
+function parseDate(v) {
+  if (v instanceof Date) return v;
+  const s = String(v).trim();
+  let m;
+  try {
+    if ((m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:[T ](\d{1,2}):(\d{2}):(\d{2}))?$/)))
+      return mkDate(+m[1], +m[2], +m[3], +(m[4] || 0), +(m[5] || 0), +(m[6] || 0));
+    if ((m = s.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})$/))) return mkDate(+m[3], +m[2], +m[1]);
+  } catch (e) { /* fall through */ }
+  throw new Error(`'${s}' is not a date`);
+}
+const pad2 = n => String(n).padStart(2, "0");
+const isoDate = d => `${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}-${pad2(d.getUTCDate())}`;
+const fmtDT = d => `${isoDate(d)} ${pad2(d.getUTCHours())}:${pad2(d.getUTCMinutes())}`;
+
+function literal(v, f) {
+  if (fieldKind(f) === "number") {
+    const s = String(v ?? "").trim(), n = Number(s);
+    if (s === "" || isNaN(n)) throw new Error(`'${v}' is not a number`);
+    return String(n);
+  }
+  return "'" + String(v).replace(/'/g, "''") + "'";
+}
+
+function buildClause(f, op, value) {
+  const n = f.name, kind = fieldKind(f);
+  if (op === "null") return kind === "text" ? `(${n} IS NULL OR ${n} = '')` : `${n} IS NULL`;
+  if (op === "notnull") return kind === "text" ? `(${n} IS NOT NULL AND ${n} <> '')` : `${n} IS NOT NULL`;
+  if (value === null || value === undefined || value === "" || (Array.isArray(value) && !value.length)) return null;
+  if (kind === "date") {
+    const d = parseDate(value);
+    const ds = isoDate(d), nx = isoDate(new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1)));
+    return { on: `${n} >= DATE '${ds}' AND ${n} < DATE '${nx}'`, lt: `${n} < DATE '${ds}'`, gt: `${n} >= DATE '${nx}'`,
+             ge: `${n} >= DATE '${ds}'`, le: `${n} < DATE '${nx}'` }[op];
+  }
+  if (op === "in" || op === "notin") {
+    const vals = Array.isArray(value) ? value : String(value).split(",").map(x => x.trim()).filter(Boolean);
+    if (!vals.length) return null;
+    return `${n} ${op === "notin" ? "NOT IN" : "IN"} (${vals.map(v => literal(v, f)).join(", ")})`;
+  }
+  if (op === "like" || op === "sw" || op === "nlike") {
+    const t = String(value).replace(/'/g, "''");
+    const pat = `${op === "sw" ? "" : "%"}${t}%`;
+    return `UPPER(${n}) ${op === "nlike" ? "NOT LIKE" : "LIKE"} UPPER('${pat}')`;
+  }
+  const sym = { eq: "=", ne: "<>", gt: ">", ge: ">=", lt: "<", le: "<=" }[op];
+  if (!sym) return null;
+  return `${n} ${sym} ${literal(value, f)}`;
+}
+
+// ---------------------------------------------------------------- layers
+const layerCache = new Map();
+async function loadLayer(url) {
+  url = normUrl(url);
+  if (!layerCache.has(url)) layerCache.set(url, rest(url).then(props => ({ url, props })).catch(e => { layerCache.delete(url); throw e; }));
+  return layerCache.get(url);
+}
+const distinctCache = new Map();
+async function distinctValues(layer, f, limit = 300) {
+  const codes = codesOf(f);
+  if (codes.length) return codes.map(c => String(c[0]));
+  const key = layer.url + "|" + f.name;
+  if (!distinctCache.has(key)) {
+    distinctCache.set(key, (async () => {
+      try {
+        const fs = await rest(layer.url + "/query", { where: "1=1", outFields: f.name, returnDistinctValues: true, returnGeometry: false });
+        const s = new Set();
+        for (const r of fs.features || []) { const v = attr(r.attributes, f.name); if (v !== null && v !== undefined && v !== "") s.add(String(v)); }
+        return [...s].sort().slice(0, limit);
+      } catch (e) { return []; }
+    })());
+  }
+  return distinctCache.get(key);
+}
+
+// ---------------------------------------------------------------- app state
+const App = { main: null, nodes: [], prev: new Map(), rules: [], info: {}, busy: false };
+const logEl = () => $("log");
+function say(text) { logEl().append(text + "\n"); logEl().scrollTop = logEl().scrollHeight; }
+function sayEl(el) { logEl().append(el, "\n"); }
+function pStatus(html) { $("p-status").innerHTML = html; }
+function mainFieldOptions() {
+  return fieldsOf(App.main).filter(f => !["Geometry", "Blob", "Raster", "XML"].includes(ftype(f)))
+    .map(f => ({ label: `${f.name} — ${f.alias || ""}`, value: f.name }));
+}
+let renderTimer = null;
+function renderSoon() { clearTimeout(renderTimer); renderTimer = setTimeout(render, 200); }
+
+// ---------------------------------------------------------------- conditions on the main layer
+const OPS = {
+  text: [["equals", "eq"], ["does not equal", "ne"], ["is one of", "in"], ["is not one of", "notin"],
+         ["contains", "like"], ["does not contain", "nlike"], ["starts with", "sw"], ["is empty", "null"], ["is not empty", "notnull"]],
+  number: [["=", "eq"], ["≠", "ne"], [">", "gt"], ["≥", "ge"], ["<", "lt"], ["≤", "le"],
+           ["is one of", "in"], ["is not one of", "notin"], ["is empty", "null"], ["is not empty", "notnull"]],
+  date: [["on", "on"], ["before", "lt"], ["after", "gt"], ["on or after", "ge"], ["on or before", "le"],
+         ["is empty", "null"], ["is not empty", "notnull"]],
+};
+
+class MainFilter {
+  constructor(rule) {
+    this.rule = rule; this.conds = []; this.match = "AND";
+    this.btnAnd = h("button", { class: "seg on", onclick: () => this.setMatch("AND") }, "Match all conditions (AND)");
+    this.btnOr = h("button", { class: "seg", onclick: () => this.setMatch("OR") }, "Match any condition (OR)");
+    this.rowsEl = h("div");
+    this.whereEl = h("textarea", { class: "sql", rows: "2", spellcheck: "false" });
+    this.whereEl.value = "1=1";
+    this.whereEl.addEventListener("input", () => { this.rule.countInfo.textContent = ""; });
+    this.resultEl = h("div", { class: "err small" });
+    this.el = h("div", {},
+      h("div", { class: "note", html: "Add as many conditions as you need, for example <i>report_status equals approved_IM</i> AND " +
+        "<i>country is one of Syria, Lebanon</i> AND <i>last_edited_date on or after 2026-10-01</i>. The SQL below is built " +
+        "for you; you can also edit it directly." }),
+      h("div", { class: "segs" }, this.btnAnd, this.btnOr), this.rowsEl,
+      h("button", { onclick: () => this.add() }, "＋ Add condition"),
+      h("div", { class: "row" }, h("span", { class: "muted" }, "SQL"), this.whereEl), this.resultEl);
+  }
+  setMatch(m) {
+    this.match = m;
+    this.btnAnd.classList.toggle("on", m === "AND"); this.btnOr.classList.toggle("on", m === "OR");
+    this.update();
+  }
+  fields() { return fieldsOf(App.main).filter(f => !["Geometry", "Blob", "Raster", "XML"].includes(ftype(f))); }
+  field(name) { return this.fields().find(f => f.name === name); }
+  reset() { this.conds = []; this.rowsEl.replaceChildren(); this.whereEl.value = "1=1"; this.resultEl.textContent = ""; }
+  async values(f) {
+    const codes = codesOf(f);
+    if (codes.length) return codes.map(([c, n]) => ({ label: `${c} — ${n}`, value: c }));
+    if (fieldKind(f) === "date" || ["OID", "GlobalID", "GUID"].includes(ftype(f))) return [];
+    return (await distinctValues(App.main, f)).map(v => ({ label: v, value: v }));
+  }
+  async add(preset) {
+    const flds = this.fields();
+    if (!flds.length) return;
+    const names = flds.map(f => f.name);
+    const c = { get: () => null };
+    c.field = h("select", { class: "w320" });
+    setOptions(c.field, flds.map(f => ({ label: `${f.name} — ${f.alias || ""}`, value: f.name })));
+    c.op = h("select", { class: "w160" });
+    c.slot = h("span");
+    c.rm = h("button", { class: "icon", title: "Remove this condition", onclick: () => this.remove(c) }, "🗑");
+    c.row = h("div", { class: "row" }, c.field, c.op, c.slot, c.rm);
+    this.conds.push(c);
+    this.rowsEl.append(c.row);
+    selVal(c.field, preset && names.includes(preset.field) ? preset.field : names[0]);
+    await this.fieldChanged(c, preset);
+    c.field.addEventListener("change", () => this.fieldChanged(c));
+    c.op.addEventListener("change", () => this.opChanged(c));
+  }
+  remove(c) { this.conds = this.conds.filter(x => x !== c); c.row.remove(); this.update(); }
+  async fieldChanged(c, preset) {
+    const f = this.field(getSel(c.field));
+    const ops = OPS[fieldKind(f)];
+    c.values = await this.values(f);
+    setOptions(c.op, ops.map(([l, v]) => ({ label: l, value: v })));
+    const want = preset ? preset.op : null;
+    selVal(c.op, ops.some(o => o[1] === want) ? want : ops[0][1]);
+    this.opChanged(c, preset);
+  }
+  opChanged(c, preset) {
+    const f = this.field(getSel(c.field)), op = getSel(c.op), vals = c.values || [];
+    const coded = codesOf(f).length > 0;
+    const pv = preset ? preset.value : null;
+    let w = null, get = () => null;
+    if (op === "null" || op === "notnull") { /* no value */ }
+    else if (fieldKind(f) === "date") {
+      w = h("input", { type: "date" });
+      if (pv) { const s = String(pv).slice(0, 10); if (/^\d{4}-\d{2}-\d{2}$/.test(s)) w.value = s; }
+      get = () => w.value || null;
+    } else if (op === "in" || op === "notin") {
+      if (vals.length) {
+        w = h("select", { multiple: true, size: String(Math.min(6, vals.length)), class: "w300" });
+        setOptions(w, vals);
+        if (Array.isArray(pv)) { const ps = pv.map(String); [...w.options].forEach((o, i) => { o.selected = ps.includes(String(vals[i].value)); }); }
+        get = () => selValues(w);
+      } else {
+        w = h("input", { type: "text", placeholder: "value 1, value 2, …", class: "w300" });
+        if (pv) w.value = Array.isArray(pv) ? pv.join(", ") : String(pv);
+        get = () => w.value;
+      }
+    } else if ((op === "eq" || op === "ne") && coded) {
+      w = h("select", { class: "w300" });
+      setOptions(w, [{ label: "choose…", value: null }, ...vals]);
+      if (pv !== null && pv !== undefined) { const i = vals.findIndex(o => String(o.value) === String(pv)); if (i >= 0) w.selectedIndex = i + 1; }
+      get = () => getSel(w);
+    } else if ((op === "eq" || op === "ne") && vals.length) {
+      const cb = combo("type or pick a value", vals.map(o => o.label), pv !== null && pv !== undefined ? String(pv) : "");
+      w = cb; get = () => cb.input.value;
+    } else {
+      w = h("input", { type: "text", placeholder: "value", class: "w300" });
+      if (pv !== null && pv !== undefined) w.value = String(pv);
+      get = () => w.value;
+    }
+    c.get = get;
+    c.slot.replaceChildren(...(w ? [w] : []));
+    if (w) { w.addEventListener("input", () => this.update()); w.addEventListener("change", () => this.update()); }
+    this.update();
+  }
+  conditions() { return this.conds.map(c => ({ field: getSel(c.field), op: getSel(c.op), value: c.get() })); }
+  sql() {
+    const parts = [], problems = [];
+    for (const c of this.conds) {
+      const f = this.field(getSel(c.field));
+      if (!f) continue;
+      try { const cl = buildClause(f, getSel(c.op), c.get()); if (cl) parts.push(`(${cl})`); }
+      catch (e) { problems.push(`${f.name}: ${e.message}`); }
+    }
+    return [parts.length ? parts.join(` ${this.match} `) : "1=1", problems];
+  }
+  update() {
+    const [sql, problems] = this.sql();
+    this.whereEl.value = sql;
+    this.resultEl.textContent = problems.join("; ");
+    this.rule.countInfo.textContent = "";
+  }
+  async restore(saved) {
+    this.reset();
+    if (!saved) return;
+    this.setMatch(saved.match === "OR" ? "OR" : "AND");
+    for (const cnd of saved.conditions || []) { try { await this.add(cnd); } catch (e) { /* skip */ } }
+    if (saved.where) this.whereEl.value = saved.where;
+  }
+}
+
+// ---------------------------------------------------------------- relationships
+async function discover(root, originOnly, recursive) {
+  const nodes = [];
+  async function walk(layer, parent, depth, seen) {
+    const base = normUrl(layer.url).replace(/\/[^/]*$/, "");
+    for (const rel of layer.props.relationships || []) {
+      const role = rel.role || "";
+      if (originOnly && role !== "esriRelRoleOrigin") continue;
+      const url = `${base}/${rel.relatedTableId}`;
+      if (seen.has(url)) continue;
+      let child;
+      try { child = await loadLayer(url); }
+      catch (e) { nodes.push({ error: e.message, name: url, depth, parent }); continue; }
+      const node = { layer: child, url, name: child.props.name || url, kind: kindOf(child), rel_id: rel.id,
+        rel_name: rel.name || "", role, card: String(rel.cardinality || "").replace("esriRelCardinality", ""),
+        depth, parent, oid: oidField(child), editable: canUpdate(child) };
+      nodes.push(node);
+      if (recursive) await walk(child, node, depth + 1, new Set([...seen, url]));
+    }
+  }
+  await walk(root, null, 0, new Set([normUrl(root.url)]));
+  return nodes;
+}
+
+// ---------------------------------------------------------------- values to set on related records
+function convertFor(f, raw) {
+  const s = raw === null || raw === undefined ? "" : String(raw).trim();
+  if (s.toUpperCase() === "NULL") {
+    if (f.nullable === false) throw new Error(`${f.name} cannot be empty`);
+    return [null, "", false];
+  }
+  if (s === "") throw new Error("no value entered");
+  const t = ftype(f);
+  if (DATE_TYPES.has(t)) {
+    const low = s.toLowerCase();
+    if (low === "today" || low === "now") {
+      let now = new Date();
+      if (low === "today") now = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+      return [t === "DateOnly" ? isoDate(now) : now.getTime(), "", true];
+    }
+    const d = parseDate(s);
+    if (t === "DateOnly") return [isoDate(d), "", false];
+    return [d.getTime(), "", false];
+  }
+  const [v, warn] = resolveValue(f, s);
+  if (NUM_TYPES.has(t) && typeof v === "string") throw new Error(`'${s}' is not a number`);
+  if (t === "String" && f.length && String(v).length > f.length) throw new Error(`'${s}' is longer than ${f.length} characters`);
+  return [v, warn, false];
+}
+function same(cur, v) {
+  if (v === null || v === undefined) return cur === null || cur === undefined || cur === "";
+  if (cur === null || cur === undefined) return false;
+  if (typeof v === "number") { const n = Number(cur); return !isNaN(n) && n === v; }
+  return String(cur) === String(v);
+}
+function show(f, v) {
+  if (v !== null && v !== undefined && f && ftype(f) === "Date" && typeof v === "number") return fmtDT(new Date(v));
+  return v === null || v === undefined ? "" : v;
+}
+function copyFor(f, mf, v) {
+  if (v === null || v === undefined || (typeof v === "string" && !v.trim())) return null;
+  const t = ftype(f), mt = mf ? ftype(mf) : "";
+  if (typeof v === "number" && mt === "Date") {
+    const d = new Date(v);
+    if (t === "Date") return Math.trunc(v);
+    if (t === "DateOnly") return isoDate(d);
+    if (t === "String") v = (d.getUTCHours() || d.getUTCMinutes()) ? fmtDT(d) : isoDate(d);
+  }
+  const [out, warn] = convertFor(f, v);
+  if (warn) throw new Error(warn);
+  return out;
+}
+
+class SetList {
+  constructor() {
+    this.rows = []; this.options = [];
+    this.el = h("div");
+    this.btnAdd = h("button", { title: "Set another field", onclick: () => this.add() }, "＋ Add field");
+  }
+  name(n) { const e = App.info[String(n || "").toLowerCase()]; return e ? e.name : n; }
+  setFields() {
+    this.options = Object.values(App.info)
+      .sort((a, b) => (b.count - a.count) || a.name.toLowerCase().localeCompare(b.name.toLowerCase()))
+      .map(v => ({ label: `${v.name} (${v.type}) · in ${v.count} of ${v.total} related`, value: v.name }));
+    const names = this.options.map(o => o.value);
+    for (const r of this.rows) {
+      const cur = this.name(getSel(r.field));
+      setOptions(r.field, this.options);
+      if (names.length) selVal(r.field, names.includes(cur) ? cur : names[0]);
+      this.fieldChanged(r, true);
+    }
+  }
+  setMain(opts) {
+    const names = opts.map(o => o.value);
+    for (const r of this.rows) { const cur = getSel(r.main); setOptions(r.main, opts); if (names.includes(cur)) selVal(r.main, cur); }
+  }
+  add(preset, quiet) {
+    const names = this.options.map(o => o.value);
+    if (!names.length) return false;
+    const p = preset || {};
+    const want = preset ? this.name(p.field) : null;
+    if (preset && !names.includes(want)) return false;
+    const mopts = mainFieldOptions();
+    const r = {};
+    r.field = h("select", { class: "w400" }); setOptions(r.field, this.options);
+    r.how = h("select", { class: "w210" });
+    setOptions(r.how, [{ label: "this value", value: "value" }, { label: "the value of main field", value: "copy" }]);
+    r.value = combo("value");
+    r.main = h("select", { class: "w260" }); setOptions(r.main, mopts);
+    r.hint = h("span", { class: "hint" });
+    r.rm = h("button", { class: "icon", title: "Remove this field", onclick: () => this.remove(r) }, "✕");
+    r.row = h("div", { class: "row setrow" }, h("b", {}, "set related"), r.field, h("span", {}, "to"), r.how, r.value, r.main, r.rm, r.hint);
+    const used = new Set(this.rows.map(x => getSel(x.field)));
+    selVal(r.field, want || names.find(n => !used.has(n)) || names[0]);
+    selVal(r.how, p.how === "copy" ? "copy" : "value");
+    const mnames = mopts.map(o => o.value);
+    if (mnames.includes(p.main)) selVal(r.main, p.main);
+    else if (mnames.includes(getSel(r.field))) selVal(r.main, getSel(r.field));
+    this.fieldChanged(r, true);
+    if (p.value !== undefined && p.value !== null) r.value.input.value = String(p.value);
+    SetList.howChanged(r);
+    r.field.addEventListener("change", () => { this.fieldChanged(r); render(); });
+    r.how.addEventListener("change", () => { SetList.howChanged(r); render(); });
+    r.value.input.addEventListener("input", renderSoon);
+    r.main.addEventListener("change", () => render());
+    this.rows.push(r);
+    this.el.append(r.row);
+    if (!quiet) render();
+    return true;
+  }
+  remove(r) { this.rows = this.rows.filter(x => x !== r); r.row.remove(); render(); }
+  static howChanged(r) {
+    const copy = getSel(r.how) === "copy";
+    r.value.classList.toggle("hidden", copy);
+    r.main.classList.toggle("hidden", !copy);
+    r.hint.classList.toggle("hidden", copy);
+  }
+  fieldChanged(r, keep) {
+    const e = App.info[String(getSel(r.field) || "").toLowerCase()];
+    if (!e) { r.value.setOpts([]); r.hint.textContent = ""; return; }
+    let opts, hint;
+    if (DATE_TYPES.has(e.type)) { opts = ["today", "now", "NULL"]; hint = "today, now or YYYY-MM-DD"; }
+    else if (e.codes.length) { opts = [...e.codes, "NULL"]; hint = `list · ${e.codes.length} codes`; }
+    else { opts = ["NULL"]; hint = e.type; }
+    r.value.setOpts(opts);
+    r.hint.textContent = " " + hint;
+    if (!keep) r.value.input.value = "";
+  }
+  assignments() {
+    const out = [], seen = new Set();
+    for (const r of this.rows) {
+      const n = getSel(r.field);
+      if (n && !seen.has(n.toLowerCase())) {
+        seen.add(n.toLowerCase());
+        out.push({ field: n, how: getSel(r.how), value: r.value.input.value, main: getSel(r.main) });
+      }
+    }
+    return out;
+  }
+}
+
+class Rule {
+  static async create(preset) { const r = new Rule(); await r.init(preset || {}); return r; }
+  constructor() {
+    this.countInfo = h("span", { class: "small" });
+    this.filter = new MainFilter(this);
+    this.sets = new SetList();
+    this.sets.setFields();
+    this.title = h("b", { class: "rtitle" });
+    this.gField = h("select", { class: "w260" });
+    this.gVals = combo("e.g. submitted, approved_PM");
+    this.setGateOptions();
+    this.gField.addEventListener("change", () => this.gateChanged());
+    this.gVals.input.addEventListener("input", renderSoon);
+    this.el = h("div", { class: "rule" },
+      h("div", { class: "rhead" }, this.title, h("button", { class: "icon", title: "Remove this rule", onclick: () => removeRule(this) }, "🗑")),
+      h("b", {}, "When the main record matches"), this.filter.el,
+      h("div", { class: "row" }, h("button", { onclick: () => this.count() }, "🧮 Count main records"), this.countInfo),
+      this.sets.el,
+      h("div", { class: "row" }, this.sets.btnAdd, h("b", {}, " only if related"), this.gField, h("span", {}, "is now"), this.gVals));
+  }
+  async init(p) {
+    if (p.filter) await this.filter.restore(p.filter);
+    else if (p.default) {
+      const f = findField(App.main, DEFAULT_FIELD);
+      if (f) await this.filter.add({ field: f.name, op: "eq", value: resolveValue(f, DEFAULT_VALUE)[0] });
+    } else await this.filter.add();
+    for (const s of p.sets || []) {
+      if (!this.sets.add(s, true)) say(`Field '${s.field}' is not in any related layer any more; row skipped.`);
+    }
+    if (!this.sets.rows.length) {
+      if (!(p.default && this.sets.add({ field: DEFAULT_FIELD, value: DEFAULT_VALUE }, true))) this.sets.add(null, true);
+    }
+    if (p.g_field) {
+      const low = String(p.g_field).toLowerCase();
+      const m = this.gField._vals.find(v => v && v.toLowerCase() === low);
+      if (m) selVal(this.gField, m);
+    }
+    this.gVals.input.value = String(p.g_values || "");
+    this.gateChanged();
+  }
+  setGateOptions() {
+    const cur = getSel(this.gField);
+    const opts = [{ label: "(no check)", value: null }, ...Object.values(App.info)
+      .sort((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase())).map(v => ({ label: v.name, value: v.name }))];
+    setOptions(this.gField, opts);
+    const m = opts.find(o => o.value && cur && o.value.toLowerCase() === String(cur).toLowerCase());
+    selVal(this.gField, m ? m.value : null);
+  }
+  gateChanged() {
+    const g = getSel(this.gField);
+    const e = App.info[String(g || "").toLowerCase()];
+    this.gVals.classList.toggle("hidden", !g);
+    this.gVals.setOpts((e && e.codes) || []);
+    renderSoon();
+  }
+  gate() {
+    const vals = new Set(splitLower(this.gVals.input.value));
+    const g = getSel(this.gField);
+    return (g && vals.size) ? [g, vals] : [null, new Set()];
+  }
+  where() {
+    const [, problems] = this.filter.sql();
+    if (problems.length) throw new Error(problems.join("; "));
+    return (this.filter.whereEl.value || "").trim() || "1=1";
+  }
+  async count() {
+    this.countInfo.innerHTML = "<span class='muted'>Counting…</span>";
+    try {
+      const where = this.where();
+      const total = (await rest(App.main.url + "/query", { where: "1=1", returnCountOnly: true })).count;
+      const n = (await rest(App.main.url + "/query", { where, returnCountOnly: true })).count;
+      this.countInfo.innerHTML = `<b style="color:var(--teal)">${n.toLocaleString()}</b> of ${total.toLocaleString()} main records match <code>${esc(where)}</code>`;
+    } catch (e) {
+      this.countInfo.innerHTML = `<span class="err">Could not count: ${esc(e.message)}</span>`;
+    }
+  }
+  describe() {
+    const sets = this.sets.assignments().map(s => `${s.field} = ` + (s.how === "copy" ? `main ${s.main}` : String(s.value))).join(", ");
+    const [gf, gv] = this.gate();
+    return `when main ${this.filter.whereEl.value} → ${sets}` + (gf ? ` (only if related ${gf} is now ${[...gv].sort().join(", ")})` : "");
+  }
+  toSaved() {
+    return { filter: { match: this.filter.match, where: this.filter.whereEl.value, conditions: this.filter.conditions() },
+             sets: this.sets.assignments(), g_field: getSel(this.gField), g_values: this.gVals.input.value };
+  }
+}
+
+function renumber() {
+  App.rules.forEach((r, i) => { r.title.textContent = `Rule ${i + 1}`; });
+  $("rules").replaceChildren(...App.rules.map(r => r.el));
+}
+async function addRule(preset, quiet) {
+  if (!App.main) return null;
+  const r = await Rule.create(preset);
+  App.rules.push(r);
+  renumber();
+  if (!quiet) render();
+  return r;
+}
+function removeRule(r) { App.rules = App.rules.filter(x => x !== r); renumber(); render(); }
+function clearRules() { App.rules = []; $("rules").replaceChildren(); }
+
+// ---------------------------------------------------------------- related layers list
+let refreshSeq = 0;
+async function refresh() {
+  const main = App.main;
+  if (!main) return;
+  const seq = ++refreshSeq;
+  App.prev = new Map(App.nodes.filter(n => n.cb).map(n => [n.url + "|" + n.rel_id, n.cb.checked]));
+  $("rel-box").replaceChildren(h("div", { class: "muted" }, "Reading relationships…"));
+  let nodes;
+  try { nodes = await discover(main, $("origin-only").checked, $("recursive").checked); }
+  catch (e) { $("rel-box").replaceChildren(h("div", { class: "err" }, "Could not read relationships: " + e.message)); return; }
+  if (seq !== refreshSeq) return;
+  App.nodes = nodes;
+  const ok = nodes.filter(n => !n.error);
+  const info = {};
+  for (const n of ok) {
+    for (const f of fieldsOf(n.layer)) {
+      if (isSystem(f)) continue;
+      const k = f.name.toLowerCase();
+      const e = info[k] || (info[k] = { name: f.name, type: ftype(f), codes: [], count: 0, total: ok.length });
+      e.count += 1;
+      if (!e.codes.length) e.codes = codesOf(f).map(c => String(c[0]));
+    }
+  }
+  App.info = info;
+  for (const r of App.rules) { r.sets.setFields(); r.setGateOptions(); r.sets.setMain(mainFieldOptions()); }
+  const sf = $("skip-field");
+  let cur = getSel(sf);
+  const opts = [{ label: "(no protection)", value: null }, ...Object.values(info)
+    .sort((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase())).map(v => ({ label: v.name, value: v.name }))];
+  setOptions(sf, opts);
+  if (cur === null && !$("skip-vals").value.trim()) cur = DEFAULT_FIELD;
+  const m = opts.find(o => o.value && cur && o.value.toLowerCase() === String(cur).toLowerCase());
+  selVal(sf, m ? m.value : null);
+  render();
+}
+
+function plansFor(layer, asg) {
+  const plan = [], missing = [], errs = [], warns = [];
+  for (const a of asg) {
+    const f = findField(layer, a.field);
+    if (!f) { missing.push(a.field); continue; }
+    if (a.how === "copy") {
+      const mf = App.main ? findField(App.main, a.main) : null;
+      if (!mf) { errs.push(`${a.field}: choose the main field to copy from`); continue; }
+      plan.push({ name: f.name, f, kind: "copy", main: mf.name, mf });
+      continue;
+    }
+    try {
+      const [v, warn, dyn] = convertFor(f, a.value);
+      if (warn) warns.push(warn);
+      plan.push({ name: f.name, f, kind: dyn ? "dynamic" : "static", value: v });
+    } catch (e) { errs.push(`${a.field}: ${e.message}`); }
+  }
+  return { plan, missing, errs, warns };
+}
+function plans(layer) {
+  return App.rules.map((r, i0) => {
+    const i = i0 + 1;
+    let { plan, missing, errs, warns } = plansFor(layer, r.sets.assignments());
+    const [gf, gv] = r.gate();
+    const gdef = gf ? findField(layer, gf) : null;
+    if (plan.length && gf && !gdef) { warns.push(`Rule ${i}: this layer has no ${gf}, so rule ${i} does not change it`); plan = []; }
+    return { plan, missing: missing.map(m => `rule ${i}: ${m}`), errs: errs.map(e => `Rule ${i}: ${e}`), warns, gdef, gv };
+  });
+}
+
+function gridRow(...cells) { return h("div", { class: "grid" }, ...cells); }
+function render() {
+  clearTimeout(renderTimer);
+  const rows = [];
+  for (const n of App.nodes) {
+    const indent = " ".repeat(6 * n.depth) + (n.depth ? "└ " : "");
+    if (n.error) {
+      rows.push(gridRow(h("span"), h("span", {}, indent + n.name), h("span"), h("div", { html: line("l-bad", "Could not open: " + n.error) })));
+      continue;
+    }
+    const per = plans(n.layer);
+    const sets = [...new Set(per.flatMap(pl => pl.plan.map(p => p.name)))];
+    const missing = per.flatMap(pl => pl.missing), errs = per.flatMap(pl => pl.errs), warns = per.flatMap(pl => pl.warns);
+    const has = sets.length > 0, key = n.url + "|" + n.rel_id;
+    if (!n.cb) {
+      n.cb = h("input", { type: "checkbox" });
+      n.cb.checked = has ? (App.prev.has(key) ? App.prev.get(key) : true) : false;
+    } else if (n.cb.disabled && has) n.cb.checked = true;
+    n.cb.disabled = !has;
+    if (!has) n.cb.checked = false;
+    const badge = n.kind === "Table" ? ["var(--navy)", "Table"] : ["var(--teal)", "Layer"];
+    const name = h("div", { style: "line-height:1.3", html: `${esc(indent)}<b>${esc(n.name)}</b> <span class="badge" style="color:${badge[0]};border-color:${badge[0]}">${badge[1]}</span>` });
+    const rel = h("div", { class: "l-muted", style: "line-height:1.3", html:
+      `${esc(n.rel_name || "relationship")} (id ${esc(n.rel_id)})<br>${esc(n.card)} · ${n.role === "esriRelRoleOrigin" ? "parent → child" : "child → parent"}` });
+    let chk;
+    if (!has && !errs.length) chk = line("l-muted", "None of the fields the rules set are here · followed only");
+    else {
+      if (errs.length || !n.editable) chk = `<span class="chip bad">Fix</span>`;
+      else if (warns.length || missing.length) chk = `<span class="chip warn">Check</span>`;
+      else chk = `<span class="chip ok">Ready</span>`;
+      if (sets.length) chk += line("l-muted", "Sets: " + sets.join(", "));
+      if (missing.length) chk += line("l-warn", "Not in this layer: " + missing.join(", "));
+      if (!n.editable) chk += line("l-bad", "Editing (Update) is not enabled on this layer.");
+      for (const t of errs) chk += line("l-bad", t);
+      for (const t of warns) chk += line("l-warn", t);
+    }
+    rows.push(gridRow(n.cb, name, rel, h("div", { html: chk })));
+  }
+  if (!rows.length) rows.push(h("div", { class: "err" }, "No related layers or tables found with these options."));
+  $("rel-box").replaceChildren(...rows);
+}
+function selectAll(on) { for (const n of App.nodes) if (n.cb && !n.cb.disabled) n.cb.checked = on; }
+
+// ---------------------------------------------------------------- layer picker
+const SCOPES = [{ label: "My content + shared with me", value: "mine_shared" }, { label: "My content", value: "mine" },
+  { label: "Shared with me (my groups)", value: "shared" }, { label: "My organisation", value: "org" },
+  { label: "Everywhere I can access (incl. public)", value: "all" }];
+
+async function searchItems() {
+  const q = $("p-q").value.trim(), scope = getSel($("p-scope"));
+  const me = S.user.username;
+  pStatus("<span class='muted'>Searching…</span>");
+  const run = async scopeQ => {
+    const parts = [];
+    if (q) parts.push(`(${q})`);
+    if (scopeQ) parts.push(scopeQ);
+    parts.push('type:"Feature Service"');
+    const out = [];
+    let start = 1;
+    while (start > 0 && out.length < 200) {
+      const r = await rest(sharing() + "/search", { q: parts.join(" AND "), num: 100, start, sortField: "title" });
+      out.push(...(r.results || []));
+      start = r.nextStart || -1;
+    }
+    return out;
+  };
+  try {
+    let found = [];
+    if (scope === "mine" || scope === "mine_shared") found = found.concat(await run(`owner:"${me}"`));
+    if (scope === "shared" || scope === "mine_shared") {
+      const gids = (S.user.groups || []).map(g => g.id);
+      for (let i = 0; i < gids.length; i += 20)
+        found = found.concat(await run("(" + gids.slice(i, i + 20).map(g => `group:${g}`).join(" OR ") + ")"));
+    }
+    if (scope === "org") found = found.concat(await run(S.user.orgId ? `orgid:${S.user.orgId}` : ""));
+    if (scope === "all") found = found.concat(await run(""));
+    const seen = new Set(), res = [];
+    for (const it of found) if (!seen.has(it.id)) { seen.add(it.id); res.push(it); }
+    res.sort((a, b) => String(a.title).toLowerCase().localeCompare(String(b.title).toLowerCase()));
+    setOptions($("p-items"), [{ label: "Choose an item…", value: null }, ...res.map(it => ({ label: `${it.title}  ·  ${it.owner}`, value: it }))]);
+    setOptions($("p-sub"), []);
+    pStatus(`<span class='muted'>${res.length} feature layer items found.</span>`);
+  } catch (e) {
+    pStatus(`<span class='err'>Search failed: ${esc(e.message)}</span>`);
+  }
+}
+
+async function loadSubs(item) {
+  setOptions($("p-sub"), []);
+  if (!item || !item.url) return;
+  pStatus("<span class='muted'>Reading layers…</span>");
+  try {
+    const svcUrl = normUrl(item.url);
+    const svc = await rest(svcUrl);
+    let entries;
+    if (svc.fields) entries = [[kindOf({ props: svc }), svcUrl]];
+    else entries = [...(svc.layers || []).map(l => ["Layer", `${svcUrl}/${l.id}`]), ...(svc.tables || []).map(t => ["Table", `${svcUrl}/${t.id}`])];
+    const subs = (await Promise.all(entries.map(async ([k, u]) => {
+      try {
+        const lyr = await loadLayer(u);
+        const n = (lyr.props.relationships || []).length;
+        return { label: `${k}: ${lyr.props.name}  (${n} relationships)`, value: lyr, n };
+      } catch (e) { return null; }
+    }))).filter(Boolean);
+    setOptions($("p-sub"), subs);
+    const first = subs.find(s => s.n > 0) || subs[0];
+    if (first) selVal($("p-sub"), first.value);
+    pStatus(`<span class='muted'>${subs.length} layers / tables in this item.</span>`);
+  } catch (e) {
+    pStatus(`<span class='err'>Could not read the item: ${esc(e.message)}</span>`);
+  }
+}
+
+async function loadMain() {
+  const d = $("p-direct").value.trim();
+  let layer;
+  try {
+    if (/^https?:\/\//i.test(d)) {
+      const lyr = await loadLayer(d);
+      if (lyr.props.fields) layer = lyr;
+      else { await loadSubs({ url: d }); layer = getSel($("p-sub")); }
+    } else if (/^[0-9a-f]{32}$/i.test(d)) {
+      let it;
+      try { it = await rest(`${sharing()}/content/items/${d}`); } catch (e) { it = null; }
+      if (!it || !it.url) throw new Error("No item with that ID, or you have no access to it.");
+      setOptions($("p-items"), [{ label: `${it.title}  ·  ${it.owner}`, value: it }]);
+      await loadSubs(it);
+      layer = getSel($("p-sub"));
+    } else layer = getSel($("p-sub"));
+    if (!layer) throw new Error("Choose an item and a layer/table first, or paste a URL.");
+    if (!layer.props.fields) throw new Error("That is not a layer or table.");
+  } catch (e) {
+    pStatus(`<span class='err'>Could not load: ${esc(e.message)}</span>`);
+    return false;
+  }
+  App.main = layer;
+  const rels = layer.props.relationships || [];
+  let msg = `<span class='ok'>✔ <b>${esc(layer.props.name)}</b></span> <span class='muted'>· ${kindOf(layer)} · ${rels.length} relationships</span>`;
+  if (!rels.length) msg += "<div class='err'>This layer/table has no relationships, so there is nothing to cascade to. Choose the parent layer of the relationship.</div>";
+  pStatus(msg);
+  try { await layerLoaded(); }
+  catch (e) { pStatus(msg + `<pre class='err small' style='white-space:pre-wrap'>${esc(e.stack || e.message)}</pre>`); }
+  return true;
+}
+
+async function layerLoaded() {
+  clearRules();
+  App.info = {}; App.nodes = []; App.prev = new Map();
+  await refresh();
+  await addRule({ default: true }, true);
+  render();
+  $("step2").classList.remove("hidden");
+  $("step3").classList.remove("hidden");
+}
+
+// ---------------------------------------------------------------- save / load
+function slug() {
+  return String((App.main && App.main.props.name) || "layer").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
+}
+function savedList() {
+  const keys = [];
+  for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith(SAVE_PREFIX)) keys.push(k.slice(SAVE_PREFIX.length)); }
+  keys.sort();
+  setOptions($("saved"), [{ label: keys.length ? "Choose saved settings…" : "(none saved yet)", value: null }, ...keys.map(k => ({ label: k, value: k }))]);
+}
+function settingsData() {
+  return { main_url: App.main.url, portal: S.portal, rules: App.rules.map(r => r.toSaved()),
+    origin_only: $("origin-only").checked, recursive: $("recursive").checked,
+    skip_field: getSel($("skip-field")), skip_values: $("skip-vals").value,
+    saved: new Date().toISOString().slice(0, 19),
+    update: App.nodes.filter(n => n.cb && n.cb.checked).map(n => ({ url: n.url, rel_id: n.rel_id, name: n.name })) };
+}
+function saveSettings() {
+  if (!App.main) return;
+  const name = slug() + ".json";
+  try { localStorage.setItem(SAVE_PREFIX + name, JSON.stringify(settingsData(), null, 2)); }
+  catch (e) { say("Could not save in this browser: " + e.message + ". Use Export settings file instead."); return; }
+  savedList();
+  selVal($("saved"), name);
+  say(`Settings saved in this browser as ${name}. Use Export to keep a file copy or move it to another computer.`);
+}
+function exportSettings() {
+  if (!App.main) return;
+  download(slug() + ".json", JSON.stringify(settingsData(), null, 2), "application/json");
+}
+async function loadSettingsFrom(data, label) {
+  if (App.busy) return;
+  if (!data || !data.main_url) { say("This settings file has no main layer."); return; }
+  if (!App.main || normUrl(App.main.url) !== normUrl(data.main_url)) {
+    $("p-direct").value = data.main_url;
+    if (!(await loadMain())) return;
+  }
+  if (!App.main) return;
+  $("origin-only").checked = data.origin_only ?? true;
+  $("recursive").checked = data.recursive ?? true;
+  await refresh();
+  let rules = data.rules;
+  if (rules == null) {   // settings saved before rules existed: one rule
+    const sets = data.sets || (data.field ? [{ field: data.field, value: data.value }] : []);
+    rules = [{ filter: data.filter, sets: sets.map(s => ({ ...s, how: "value" })) }];
+  }
+  clearRules();
+  for (const rp of rules) await addRule(rp, true);
+  const sf = $("skip-field");
+  if (data.skip_field && sf._vals.includes(data.skip_field)) selVal(sf, data.skip_field);
+  $("skip-vals").value = data.skip_values || "";
+  render();
+  const want = new Set((data.update || []).map(u => normUrl(u.url) + "|" + u.rel_id));
+  for (const n of App.nodes) if (n.cb && !n.cb.disabled) n.cb.checked = want.has(normUrl(n.url) + "|" + n.rel_id);
+  say(`Loaded ${label}`);
+}
+async function loadSettings() {
+  const name = getSel($("saved"));
+  if (!name) return;
+  let data;
+  try { data = JSON.parse(localStorage.getItem(SAVE_PREFIX + name)); } catch (e) { say("Could not read saved settings: " + e.message); return; }
+  await loadSettingsFrom(data, name);
+}
+async function importSettings(file) {
+  try { await loadSettingsFrom(JSON.parse(await file.text()), file.name); }
+  catch (e) { say("Could not read the settings file: " + e.message); }
+}
+function download(name, text, type) {
+  const url = URL.createObjectURL(new Blob([text], { type }));
+  const a = h("a", { href: url, download: name });
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+
+// ---------------------------------------------------------------- run
+function setBusy(on) {
+  App.busy = on;
+  for (const id of ["btn-preview", "btn-run", "btn-loadset", "btn-import", "p-load"]) $(id).disabled = on;
+}
+
+async function run(dry) {
+  if (App.busy) return;
+  logEl().replaceChildren();
+  setBusy(true);
+  try { await runInner(dry); }
+  catch (e) { say("Stopped: " + (e.message || e)); }
+  finally { setBusy(false); }
+}
+
+async function runInner(dry) {
+  const main = App.main;
+  if (!main) { say("Choose the main layer first."); return; }
+  if (!App.rules.length) { say("Add at least one rule in step 2."); return; }
+  if (!dry && !$("confirm").checked) { say("Tick the confirmation box before applying."); return; }
+  const chosen = App.nodes.filter(n => n.cb && n.cb.checked);
+  if (!chosen.length) { say("Tick at least one related layer or table to update."); return; }
+  const need = new Set();
+  for (const n of chosen) { let p = n; while (p) { need.add(p); p = p.parent; } }
+  const skipf = getSel($("skip-field"));
+  const skip = new Set(splitLower($("skip-vals").value));
+
+  // which main records each rule picks
+  const ruleIds = [], union = new Set();
+  for (const [i0, r] of App.rules.entries()) {
+    const i = i0 + 1;
+    if (!r.sets.assignments().length) { say(`Rule ${i}: add at least one field to set.`); return; }
+    let where, ids;
+    try {
+      where = r.where();
+      ids = new Set((await rest(main.url + "/query", { where, returnIdsOnly: true }, "POST")).objectIds || []);
+    } catch (e) { say(`Rule ${i}: could not read the main layer: ${e.message}`); return; }
+    if (where.replace(/\s/g, "") === "1=1") {
+      if (!dry) { say(`Rule ${i} has no conditions, so every main record would count. Add at least one condition before applying.`); return; }
+      say(`Note: rule ${i} has no conditions, so every main record counts.`);
+    }
+    say(`Rule ${i}: ${ids.size} main records · ${r.describe()}`);
+    ruleIds.push(ids);
+    ids.forEach(x => union.add(x));
+  }
+  if (!union.size) { say("Nothing to cascade."); return; }
+  const num = (a, b) => a - b;
+
+  // main values to copy
+  const mnames = [...new Set(App.rules.flatMap(r => r.sets.assignments().filter(a => a.how === "copy" && a.main).map(a => a.main)))].sort();
+  const mainVals = new Map();
+  if (mnames.length) {
+    const moid = oidField(main), ids = [...union].sort(num);
+    try {
+      for (let i = 0; i < ids.length; i += BATCH) {
+        const fs = await rest(main.url + "/query", { objectIds: ids.slice(i, i + BATCH).join(","),
+          outFields: [moid, ...mnames].join(","), returnGeometry: false }, "POST");
+        for (const rec of fs.features || []) mainVals.set(attr(rec.attributes, moid), rec.attributes);
+      }
+    } catch (e) { say(`Could not read the main values to copy: ${e.message}`); return; }
+  }
+
+  const idsOf = new Map([[null, [...union].sort(num)]]);
+  const rootOf = new Map([[null, new Map([...union].map(i => [i, i]))]]);
+  const report = [], totals = [];
+  const steps = App.nodes.filter(n => !n.error && need.has(n));
+  const prog = $("progress");
+  prog.max = Math.max(steps.length, 1); prog.value = 0; prog.classList.remove("hidden");
+
+  for (const n of steps) {
+    const pkey = n.parent || null;
+    const parentLayer = n.parent ? n.parent.layer : main;
+    const parentIds = idsOf.get(pkey) || [], proot = rootOf.get(pkey) || new Map();
+    const child = n.layer, oidf = n.oid, pad = "   ".repeat(n.depth);
+    const per = n.cb.checked ? plans(child) : [];
+    for (const pl of per) for (const t of pl.errs) say(`${pad}  ! ${n.name}: ${t} (this field is skipped here)`);
+    const active = per.some(pl => pl.plan.length);
+    const sk = (active && skipf && skip.size) ? findField(child, skipf) : null;
+    const skn = sk ? sk.name : null;
+    const fnames = [...per.flatMap(pl => pl.plan.map(p => p.name)), ...per.filter(pl => pl.plan.length && pl.gdef).map(pl => pl.gdef.name)];
+    const outFields = [...new Set([oidf, ...fnames, ...(skn ? [skn] : [])])].join(",");
+    const recs = new Map(), roots = new Map();
+    try {
+      for (let i = 0; i < parentIds.length; i += BATCH) {
+        const res = await rest(parentLayer.url + "/queryRelatedRecords", { objectIds: parentIds.slice(i, i + BATCH).join(","),
+          relationshipId: String(n.rel_id), outFields, returnGeometry: false }, "POST");
+        for (const g of res.relatedRecordGroups || []) {
+          const root = proot.get(g.objectId);
+          for (const rec of g.relatedRecords || []) {
+            const a = rec.attributes, oid = attr(a, oidf);
+            if (oid === null || oid === undefined || recs.has(oid)) continue;
+            recs.set(oid, a); roots.set(oid, root);
+          }
+        }
+      }
+    } catch (e) {
+      say(`${pad}• ${n.name}: could not read related records: ${e.message}`);
+      report.push([n.name, "", "", "", "read failed: " + e.message]);
+      idsOf.set(n, []); rootOf.set(n, new Map());
+      prog.value += 1;
+      continue;
+    }
+    idsOf.set(n, [...recs.keys()].sort(num)); rootOf.set(n, roots);
+    if (!active) {
+      say(`${pad}• ${n.name} (${n.kind}): ${recs.size} related records · followed only`);
+      prog.value += 1;
+      continue;
+    }
+
+    const todo = [], problems = [];
+    let kept = 0, gated = 0;
+    for (const [oid, a] of recs) {
+      const root = roots.get(oid);
+      if (skn && skip.has(String(attr(a, skn) ?? "").trim().toLowerCase())) { kept++; continue; }
+      const nw = {};
+      let matched = false, passed = false;
+      per.forEach((pl, ri) => {
+        if (!pl.plan.length || !ruleIds[ri].has(root)) return;
+        matched = true;
+        if (pl.gdef && !pl.gv.has(String(attr(a, pl.gdef.name) ?? "").trim().toLowerCase())) return;
+        passed = true;
+        let diffs = {};
+        for (const p of pl.plan) {
+          if (p.kind === "dynamic") continue;
+          let v;
+          if (p.kind === "copy") {
+            const raw = attr(mainVals.get(root) || {}, p.main);
+            try { v = copyFor(p.f, p.mf, raw); }
+            catch (e) { problems.push(`OBJECTID ${oid}: main ${p.main} '${raw}' cannot go into ${p.name}: ${e.message}`); continue; }
+            if (v === null) continue;
+          } else v = p.value;
+          if (!same(attr(a, p.name), v)) diffs[p.name] = v;
+        }
+        const dyn = pl.plan.filter(p => p.kind === "dynamic");
+        if (Object.keys(diffs).length) for (const p of dyn) diffs[p.name] = p.value;
+        else {
+          diffs = {};
+          for (const p of dyn) { const cur = attr(a, p.name); if (cur === null || cur === undefined || cur === "") diffs[p.name] = p.value; }
+        }
+        Object.assign(nw, diffs);
+      });
+      if (matched && !passed) gated++;
+      if (Object.keys(nw).length) todo.push([oid, nw, Object.fromEntries(Object.keys(nw).map(k => [k, attr(a, k)]))]);
+    }
+
+    const fdefs = {};
+    for (const pl of per) for (const p of pl.plan) fdefs[p.name] = p.f;
+    const txt = d => Object.entries(d).map(([k, v]) => `${k}=${show(fdefs[k], v)}`).join("; ");
+    let ok = 0;
+    const fail = [];
+    if (dry) {
+      for (const [oid, nw, old] of todo) report.push([n.name, oid, txt(old), txt(nw), "would update"]);
+    } else {
+      for (let i = 0; i < todo.length; i += BATCH) {
+        const batch = todo.slice(i, i + BATCH);
+        try {
+          const res = await rest(child.url + "/updateFeatures", {
+            features: batch.map(([oid, nw]) => ({ attributes: { ...nw, [oidf]: oid } })), rollbackOnFailure: false }, "POST");
+          const results = res.updateResults || [];
+          batch.forEach(([oid, nw, old], j) => {
+            const r = results[j];
+            if (r && r.success) { ok++; report.push([n.name, oid, txt(old), txt(nw), "updated"]); }
+            else {
+              const msg = (r && r.error && r.error.description) || "failed";
+              fail.push([oid, msg]);
+              report.push([n.name, oid, txt(old), txt(nw), "FAILED: " + msg]);
+            }
+          });
+        } catch (e) {
+          for (const [oid, nw, old] of batch) { fail.push([oid, e.message]); report.push([n.name, oid, txt(old), txt(nw), "FAILED: " + e.message]); }
+        }
+      }
+    }
+    const already = recs.size - todo.length - kept - gated;
+    say(`${pad}• ${n.name} (${n.kind}): ${recs.size} related · ${already} already set or not matched`
+      + (kept ? ` · ${kept} kept (protected)` : "")
+      + (gated ? ` · ${gated} left alone by 'only if related'` : "")
+      + (dry ? ` · ${todo.length} would change` : ` · ${ok} updated · ${fail.length} failed`)
+      + `  [${Object.keys(fdefs).join(", ")}]`);
+    for (const t of problems.slice(0, 3)) say(`${pad}    ! ${t}`);
+    if (problems.length > 3) say(`${pad}    ! …and ${problems.length - 3} more values that could not be copied`);
+    if (fail.length) say(`${pad}    First error: ${fail[0][1]}`);
+    totals.push([todo.length, ok, fail.length]);
+    prog.value += 1;
+  }
+
+  if (dry) say(`\n${totals.reduce((s, t) => s + t[0], 0)} related records would be updated. Nothing was changed.`);
+  else say(`\nDone: ${totals.reduce((s, t) => s + t[1], 0)} updated, ${totals.reduce((s, t) => s + t[2], 0)} failed.`);
+  if (report.length) {
+    const d = new Date();
+    const stamp = `${d.getFullYear()}${pad2(d.getMonth() + 1)}${pad2(d.getDate())}_${pad2(d.getHours())}${pad2(d.getMinutes())}`;
+    const name = `${slug()}_${dry ? "preview" : "apply"}_${stamp}.csv`;
+    const csvCell = v => { const s = String(v ?? ""); return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+    const csv = "﻿" + [["Related layer/table", "ObjectID", "Old values", "New values", "Result"], ...report]
+      .map(r => r.map(csvCell).join(",")).join("\r\n");
+    sayEl(h("a", { href: "#", onclick: e => { e.preventDefault(); download(name, csv, "text/csv;charset=utf-8"); } }, `⬇ Download details (${name})`));
+  }
+}
+
+// ---------------------------------------------------------------- start
+function showApp() {
+  $("signin").classList.add("hidden");
+  $("app").classList.remove("hidden");
+  const who = S.user.username + (S.user.fullName ? ` (${S.user.fullName})` : "");
+  $("who").innerHTML = `Signed in as <b>${esc(who)}</b> on ${esc(S.portal)}. When a main record matches a rule, its related records in ` +
+    "the selected layers and tables get the values the rule sets. Step 1: choose the main layer or table.";
+  savedList();
+  searchItems();
+}
+
+function wire() {
+  $("si-go").onclick = signInPassword;
+  $("si-pass").addEventListener("keydown", e => { if (e.key === "Enter") signInPassword(); });
+  $("si-oauth").onclick = signInOAuth;
+  $("signout").onclick = signOut;
+  setOptions($("p-scope"), SCOPES, "mine_shared");
+  $("p-scope").onchange = searchItems;
+  $("p-search").onclick = searchItems;
+  $("p-q").addEventListener("keydown", e => { if (e.key === "Enter") searchItems(); });
+  setOptions($("p-items"), []); setOptions($("p-sub"), []);
+  $("p-items").onchange = () => loadSubs(getSel($("p-items")));
+  $("p-load").onclick = loadMain;
+  $("add-rule").onclick = () => addRule();
+  $("origin-only").onchange = refresh;
+  $("recursive").onchange = refresh;
+  $("btn-refresh").onclick = refresh;
+  $("btn-all").onclick = () => selectAll(true);
+  $("btn-none").onclick = () => selectAll(false);
+  setOptions($("skip-field"), [{ label: "(no protection)", value: null }]);
+  $("btn-save").onclick = saveSettings;
+  $("btn-loadset").onclick = loadSettings;
+  $("btn-export").onclick = exportSettings;
+  $("btn-import").onclick = () => $("import-file").click();
+  $("import-file").onchange = e => { const f = e.target.files[0]; e.target.value = ""; if (f) importSettings(f); };
+  $("btn-preview").onclick = () => run(true);
+  $("btn-run").onclick = () => run(false);
+}
+
+(async function init() {
+  wire();
+  if (await finishOAuth()) return;
+  const saved = JSON.parse(sessionStorage.getItem(SESSION_KEY) || "null");
+  if (saved && saved.token && saved.expires > Date.now() + 60000) {
+    try { await startSession(saved.portal, saved.token, saved.expires); return; }
+    catch (e) { sessionStorage.removeItem(SESSION_KEY); }
+  }
+  showSignIn();
+})();
+</script>
+</body>
+</html>
