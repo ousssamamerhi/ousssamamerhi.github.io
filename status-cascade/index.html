@@ -81,18 +81,20 @@
       <h1>AGOL Status Cascade</h1>
       <div class="note" style="font-size:13px">Sign in with your ArcGIS account. You will be taken to the ArcGIS sign-in page
         (username and password, or GitHub, Facebook, Google, Apple or your organisation's login) and brought back here.</div>
-      <button id="si-oauth" class="primary big">Sign in with ArcGIS</button>
+      <div id="si-buttons"></div>
       <div id="si-status" class="small" style="margin-top:8px"></div>
     </div>
     <details class="card fold" id="si-org-box">
-      <summary>Your ArcGIS organisation's URL <span class="muted small">(ArcGIS Enterprise portals only)</span></summary>
-      <label class="f"><span>Portal URL</span><input id="si-portal" type="url" class="full" placeholder="https://www.arcgis.com or https://ims.unmas.org/portal"></label>
+      <summary>Another ArcGIS organisation or portal</summary>
+      <label class="f"><span>Portal URL</span><input id="si-portal" type="url" class="full" placeholder="https://www.arcgis.com or https://yourserver/portal"></label>
       <label class="f"><span>Client ID</span><input id="si-client" type="text" class="full" placeholder="App Client ID registered on that portal"></label>
       <div class="note">The app on the portal must have this page as a redirect URL: <code id="si-redirect"></code></div>
+      <button id="si-oauth">Sign in with ArcGIS</button>
     </details>
-    <details class="card fold">
+    <details class="card fold" id="si-pw-box">
       <summary>Use a username and password here instead</summary>
-      <div class="note">For portals where you have no Client ID. Your password goes only to the portal above and is not stored.</div>
+      <div class="note">For portals without a Client ID. Your password goes only to the portal and is not stored.</div>
+      <label class="f"><span>Portal URL</span><input id="si-pw-portal" type="url" class="full" placeholder="https://www.arcgis.com or https://yourserver/portal"></label>
       <label class="f"><span>Username</span><input id="si-user" type="text" class="full" autocomplete="username"></label>
       <label class="f"><span>Password</span><input id="si-pass" type="password" class="full" autocomplete="current-password"></label>
       <button id="si-go">Sign in</button>
@@ -106,7 +108,7 @@
         <h1>AGOL Status Cascade</h1>
         <div class="muted" id="who"></div>
       </div>
-      <button id="signout">Sign out</button>
+      <button id="signout">Sign out / switch portal</button>
     </div>
 
     <!-- Step 1 -->
@@ -191,13 +193,19 @@ const SYS_NAMES = new Set(["objectid", "fid", "oid", "globalid", "shape", "shape
 const SAVE_PREFIX = "status_cascade:";
 const SESSION_KEY = "status_cascade_session";
 const OAUTH_KEY = "status_cascade_oauth";
-// Client ID from APP_CONFIG, or from a config.js that uses another common name
+// Portals from APP_CONFIG; a Client ID from an older config.js (single clientId) fills ArcGIS Online if empty
 const CFG = (() => {
   const a = window.APP_CONFIG || {}, b = window.CONFIG || window.config || {};
-  return {
-    clientId: a.clientId || b.clientId || b.CLIENT_ID || window.CLIENT_ID || window.clientId || "",
-    portalUrl: a.portalUrl || b.portalUrl || b.PORTAL_URL || window.PORTAL_URL || "https://www.arcgis.com",
-  };
+  const oldId = a.clientId || b.clientId || b.CLIENT_ID || window.CLIENT_ID || window.clientId || "";
+  const oldUrl = a.portalUrl || b.portalUrl || b.PORTAL_URL || window.PORTAL_URL || "https://www.arcgis.com";
+  let portals = (a.portals || []).map(p => ({ name: p.name || p.url, url: normPortal(p.url), clientId: p.clientId || "" }));
+  if (!portals.length) portals = [{ name: "ArcGIS Online", url: "https://www.arcgis.com", clientId: "" }];
+  if (oldId) {
+    const t = portals.find(p => p.url === normPortal(oldUrl)) || portals.find(p => /arcgis\.com$/i.test(p.url));
+    if (t && !t.clientId) t.clientId = oldId;
+    else if (!t) portals.unshift({ name: "ArcGIS", url: normPortal(oldUrl), clientId: oldId });
+  }
+  return { portals };
 })();
 
 // ---------------------------------------------------------------- DOM helpers
@@ -283,7 +291,7 @@ function normPortal(u) {
 }
 
 async function signInPassword() {
-  const portal = normPortal($("si-portal").value), user = $("si-user").value.trim(), pw = $("si-pass").value;
+  const portal = normPortal($("si-pw-portal").value), user = $("si-user").value.trim(), pw = $("si-pass").value;
   const st = $("si-status");
   st.scrollIntoView({ block: "nearest" });
   if (!user || !pw) { st.innerHTML = "<span class='err'>Enter your username and password.</span>"; return; }
@@ -306,11 +314,12 @@ function b64url(buf) {
 }
 function redirectUri() { return location.origin + location.pathname; }
 
-async function signInOAuth() {
-  const portal = normPortal($("si-portal").value), clientId = $("si-client").value.trim();
+async function signInOAuth(portal, clientId) {
+  portal = normPortal(portal || $("si-portal").value);
+  clientId = String(clientId ?? $("si-client").value).trim();
   if (!clientId) {
     $("si-org-box").open = true;
-    $("si-status").innerHTML = "<span class='err'>This page has no ArcGIS Client ID yet. Enter it under “Your ArcGIS organisation's URL”, or add it to the file.</span>";
+    $("si-status").innerHTML = "<span class='err'>Enter the Client ID of an app registered on that portal.</span>";
     return;
   }
   const verifier = b64url(crypto.getRandomValues(new Uint8Array(48)));
@@ -360,10 +369,24 @@ function signOut() {
 function showSignIn(msg) {
   $("app").classList.add("hidden");
   $("signin").classList.remove("hidden");
-  $("si-portal").value = $("si-portal").value || CFG.portalUrl;
-  $("si-client").value = $("si-client").value || CFG.clientId;
   $("si-redirect").textContent = redirectUri();
-  if (!CFG.clientId) $("si-org-box").open = true;
+  const last = localStorage.getItem("status_cascade_last_portal");
+  $("si-buttons").replaceChildren(...CFG.portals.map(p => {
+    const host = p.url.replace(/^https?:\/\//, "");
+    const btn = h("button", { class: "big " + (last ? (last === p.url ? "primary" : "") : (p === CFG.portals[0] ? "primary" : "")),
+      onclick: () => {
+        localStorage.setItem("status_cascade_last_portal", p.url);
+        if (p.clientId) { signInOAuth(p.url, p.clientId); return; }
+        // no Client ID for this portal: use the username + password form for it
+        $("si-pw-portal").value = p.url;
+        $("si-pw-box").open = true;
+        $("si-status").innerHTML = `<span class='muted'>Enter your ${esc(p.name)} username and password below.</span>`;
+        $("si-user").focus();
+      } },
+      h("div", {}, `Sign in with ${p.name}`), h("div", { class: "small", style: "opacity:.8;font-weight:normal" }, host));
+    return btn;
+  }));
+  if (!$("si-pw-portal").value) $("si-pw-portal").value = last || CFG.portals[0].url;
   if (msg) $("si-status").innerHTML = `<span class='err'>${esc(msg)}</span>`;
 }
 
@@ -1422,7 +1445,7 @@ function showApp() {
 function wire() {
   $("si-go").onclick = signInPassword;
   $("si-pass").addEventListener("keydown", e => { if (e.key === "Enter") signInPassword(); });
-  $("si-oauth").onclick = signInOAuth;
+  $("si-oauth").onclick = () => signInOAuth();
   $("signout").onclick = signOut;
   setOptions($("p-scope"), SCOPES, "mine_shared");
   $("p-scope").onchange = searchItems;
