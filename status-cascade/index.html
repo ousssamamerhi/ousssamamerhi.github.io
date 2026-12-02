@@ -69,6 +69,7 @@
   .signin { max-width: 520px; margin: 40px auto; }
   button.big { width: 100%; padding: 11px; font-size: 16px; margin-top: 6px; }
   .fold summary { cursor: pointer; font-size: 15px; }
+  .mainbox { border-top: 1px dashed var(--line); margin-top: 6px; padding-top: 4px; }
   .orgbox { border: 1px solid var(--line); border-radius: 6px; padding: 10px; margin-top: 10px; background: #f8fafb; }
   .fold[open] summary { margin-bottom: 8px; }
   .topbar { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
@@ -179,6 +180,28 @@
       </div>
       <label class="row"><input id="confirm" type="checkbox"> I checked the preview and have a backup / tested on a copy</label>
       <div class="row"><button id="btn-preview" class="info">👁 Preview (no changes)</button><button id="btn-run" class="danger">Apply</button></div>
+    </div>
+
+    <!-- Step 4 -->
+    <div id="step4" class="hidden">
+      <h2>Step 4 · Many items from a control table <span class="muted small">(optional · same as the scheduled notebook)</span></h2>
+      <div class="card">
+        <div class="note">Every row of the control table whose <i>change</i> field is true / yes / 1 names an item (its item ID, or a layer URL).
+          For each one, in order, the rules from step 2 run on that item's main layer and update every related layer/table that has the fields
+          (the options and protection from step 2 apply). Optional columns, used if they exist: <i>main_layer</i> (which layer is the main one),
+          <i>settings_file</i> (item ID of a settings file exported from this page and uploaded to ArcGIS – its rules are used instead),
+          <i>last_result</i> and <i>last_run</i> (written back on Apply).</div>
+        <label class="f"><span>Control table</span><input id="c-item" type="text" class="full" placeholder="item ID (32 characters) or table URL"></label>
+        <div class="row">Table <input id="c-table" type="text" class="w160" placeholder="(first table)">
+          ID field <input id="c-idf" type="text" class="w160" value="item_id">
+          change field <input id="c-chf" type="text" class="w160" value="change"></div>
+        <label class="row"><input id="c-reset" type="checkbox"> Set <i>change</i> back to false after a run with no errors</label>
+        <div class="row"><button id="c-preview" class="info">👁 Preview all (no changes)</button><button id="c-run" class="danger">Apply all</button>
+          <span class="hint">Apply all also needs the confirmation box in step 3.</span></div>
+      </div>
+    </div>
+
+    <div id="results" class="hidden">
       <progress id="progress" value="0" max="1" class="hidden"></progress>
       <div id="log" class="log"></div>
     </div>
@@ -505,6 +528,11 @@ function buildClause(f, op, value) {
   if (op === "null") return kind === "text" ? `(${n} IS NULL OR ${n} = '')` : `${n} IS NULL`;
   if (op === "notnull") return kind === "text" ? `(${n} IS NOT NULL AND ${n} <> '')` : `${n} IS NOT NULL`;
   if (value === null || value === undefined || value === "" || (Array.isArray(value) && !value.length)) return null;
+  if (op === "lastdays") {
+    const d = parseInt(String(value).trim(), 10);
+    if (isNaN(d) || d < 0) throw new Error(`'${value}' is not a number of days`);
+    return `${n} >= CURRENT_TIMESTAMP - INTERVAL '${d}' DAY`;
+  }
   if (kind === "date") {
     const d = parseDate(value);
     const ds = isoDate(d), nx = isoDate(new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1)));
@@ -557,6 +585,14 @@ const logEl = () => $("log");
 function say(text) { logEl().append(text + "\n"); logEl().scrollTop = logEl().scrollHeight; }
 function sayEl(el) { logEl().append(el, "\n"); }
 function pStatus(html) { $("p-status").innerHTML = html; }
+function mainInfo() {
+  const info = {};
+  for (const f of fieldsOf(App.main)) {
+    if (isSystem(f)) continue;
+    info[f.name.toLowerCase()] = { name: f.name, type: ftype(f), codes: codesOf(f).map(c => String(c[0])), count: 1, total: 1 };
+  }
+  return info;
+}
 function mainFieldOptions() {
   return fieldsOf(App.main).filter(f => !["Geometry", "Blob", "Raster", "XML"].includes(ftype(f)))
     .map(f => ({ label: `${f.name} — ${f.alias || ""}`, value: f.name }));
@@ -570,7 +606,7 @@ const OPS = {
          ["contains", "like"], ["does not contain", "nlike"], ["starts with", "sw"], ["is empty", "null"], ["is not empty", "notnull"]],
   number: [["=", "eq"], ["≠", "ne"], [">", "gt"], ["≥", "ge"], ["<", "lt"], ["≤", "le"],
            ["is one of", "in"], ["is not one of", "notin"], ["is empty", "null"], ["is not empty", "notnull"]],
-  date: [["on", "on"], ["before", "lt"], ["after", "gt"], ["on or after", "ge"], ["on or before", "le"],
+  date: [["on", "on"], ["before", "lt"], ["after", "gt"], ["on or after", "ge"], ["on or before", "le"], ["in the last days", "lastdays"],
          ["is empty", "null"], ["is not empty", "notnull"]],
 };
 
@@ -640,6 +676,11 @@ class MainFilter {
     const pv = preset ? preset.value : null;
     let w = null, get = () => null;
     if (op === "null" || op === "notnull") { /* no value */ }
+    else if (op === "lastdays") {
+      w = h("input", { type: "number", min: "0", placeholder: "days", class: "w160" });
+      if (pv !== null && pv !== undefined) w.value = String(pv);
+      get = () => w.value;
+    }
     else if (fieldKind(f) === "date") {
       w = h("input", { type: "date" });
       if (pv) { const s = String(pv).slice(0, 10); if (/^\d{4}-\d{2}-\d{2}$/.test(s)) w.value = s; }
@@ -773,16 +814,20 @@ function copyFor(f, mf, v) {
 }
 
 class SetList {
-  constructor() {
+  // opts.info: () => {lower name: {name,type,codes,count,total}}; opts.prefix: row text; opts.button: add-button text
+  constructor(opts = {}) {
     this.rows = []; this.options = [];
+    this.infoFn = opts.info || (() => App.info);
+    this.labelFn = opts.label || (v => `${v.name} (${v.type}) · in ${v.count} of ${v.total} related`);
+    this.prefix = opts.prefix || "set related";
     this.el = h("div");
-    this.btnAdd = h("button", { title: "Set another field", onclick: () => this.add() }, "＋ Add field");
+    this.btnAdd = h("button", { title: "Set another field", onclick: () => this.add() }, opts.button || "＋ Add field");
   }
-  name(n) { const e = App.info[String(n || "").toLowerCase()]; return e ? e.name : n; }
+  name(n) { const e = this.infoFn()[String(n || "").toLowerCase()]; return e ? e.name : n; }
   setFields() {
-    this.options = Object.values(App.info)
+    this.options = Object.values(this.infoFn())
       .sort((a, b) => (b.count - a.count) || a.name.toLowerCase().localeCompare(b.name.toLowerCase()))
-      .map(v => ({ label: `${v.name} (${v.type}) · in ${v.count} of ${v.total} related`, value: v.name }));
+      .map(v => ({ label: this.labelFn(v), value: v.name }));
     const names = this.options.map(o => o.value);
     for (const r of this.rows) {
       const cur = this.name(getSel(r.field));
@@ -810,7 +855,7 @@ class SetList {
     r.main = h("select", { class: "w260" }); setOptions(r.main, mopts);
     r.hint = h("span", { class: "hint" });
     r.rm = h("button", { class: "icon", title: "Remove this field", onclick: () => this.remove(r) }, "✕");
-    r.row = h("div", { class: "row setrow" }, h("b", {}, "set related"), r.field, h("span", {}, "to"), r.how, r.value, r.main, r.rm, r.hint);
+    r.row = h("div", { class: "row setrow" }, h("b", {}, this.prefix), r.field, h("span", {}, "to"), r.how, r.value, r.main, r.rm, r.hint);
     const used = new Set(this.rows.map(x => getSel(x.field)));
     selVal(r.field, want || names.find(n => !used.has(n)) || names[0]);
     selVal(r.how, p.how === "copy" ? "copy" : "value");
@@ -837,7 +882,7 @@ class SetList {
     r.hint.classList.toggle("hidden", copy);
   }
   fieldChanged(r, keep) {
-    const e = App.info[String(getSel(r.field) || "").toLowerCase()];
+    const e = this.infoFn()[String(getSel(r.field) || "").toLowerCase()];
     if (!e) { r.value.setOpts([]); r.hint.textContent = ""; return; }
     let opts, hint;
     if (DATE_TYPES.has(e.type)) { opts = ["today", "now", "NULL"]; hint = "today, now or YYYY-MM-DD"; }
@@ -867,6 +912,8 @@ class Rule {
     this.filter = new MainFilter(this);
     this.sets = new SetList();
     this.sets.setFields();
+    this.mainSets = new SetList({ info: mainInfo, label: v => `${v.name} (${v.type})`, prefix: "set main", button: "＋ Add main field" });
+    this.mainSets.setFields();
     this.title = h("b", { class: "rtitle" });
     this.gField = h("select", { class: "w260" });
     this.gVals = combo("e.g. submitted, approved_PM");
@@ -878,7 +925,11 @@ class Rule {
       h("b", {}, "When the main record matches"), this.filter.el,
       h("div", { class: "row" }, h("button", { onclick: () => this.count() }, "🧮 Count main records"), this.countInfo),
       this.sets.el,
-      h("div", { class: "row" }, this.sets.btnAdd, h("b", {}, " only if related"), this.gField, h("span", {}, "is now"), this.gVals));
+      h("div", { class: "row" }, this.sets.btnAdd, h("b", {}, " only if related"), this.gField, h("span", {}, "is now"), this.gVals),
+      h("div", { class: "mainbox" },
+        h("div", { class: "row" }, h("b", {}, "Then also on the main record"),
+          h("span", { class: "hint" }, "(only when all its related records were updated without problems, e.g. donor = Done so it does not match again)")),
+        this.mainSets.el, this.mainSets.btnAdd));
   }
   async init(p) {
     if (p.filter) await this.filter.restore(p.filter);
@@ -889,8 +940,11 @@ class Rule {
     for (const s of p.sets || []) {
       if (!this.sets.add(s, true)) say(`Field '${s.field}' is not in any related layer any more; row skipped.`);
     }
-    if (!this.sets.rows.length) {
+    if (!this.sets.rows.length && !(p.set_main || []).length) {
       if (!(p.default && this.sets.add({ field: DEFAULT_FIELD, value: DEFAULT_VALUE }, true))) this.sets.add(null, true);
+    }
+    for (const s of p.set_main || []) {
+      if (!this.mainSets.add(s, true)) say(`Main field '${s.field}' is not in the main layer; row skipped.`);
     }
     if (p.g_field) {
       const low = String(p.g_field).toLowerCase();
@@ -936,14 +990,14 @@ class Rule {
       this.countInfo.innerHTML = `<span class="err">Could not count: ${esc(e.message)}</span>`;
     }
   }
-  describe() {
-    const sets = this.sets.assignments().map(s => `${s.field} = ` + (s.how === "copy" ? `main ${s.main}` : String(s.value))).join(", ");
+  spec() {   // the rule as plain data, the same shape the scheduled notebook reads
     const [gf, gv] = this.gate();
-    return `when main ${this.filter.whereEl.value} → ${sets}` + (gf ? ` (only if related ${gf} is now ${[...gv].sort().join(", ")})` : "");
+    return { where: this.where(), sets: this.sets.assignments(), setMain: this.mainSets.assignments(), gField: gf, gVals: gv };
   }
   toSaved() {
     return { filter: { match: this.filter.match, where: this.filter.whereEl.value, conditions: this.filter.conditions() },
-             sets: this.sets.assignments(), g_field: getSel(this.gField), g_values: this.gVals.input.value };
+             sets: this.sets.assignments(), set_main: this.mainSets.assignments(),
+             g_field: getSel(this.gField), g_values: this.gVals.input.value };
   }
 }
 
@@ -987,7 +1041,10 @@ async function refresh() {
     }
   }
   App.info = info;
-  for (const r of App.rules) { r.sets.setFields(); r.setGateOptions(); r.sets.setMain(mainFieldOptions()); }
+  for (const r of App.rules) {
+    r.sets.setFields(); r.setGateOptions(); r.sets.setMain(mainFieldOptions());
+    r.mainSets.setFields(); r.mainSets.setMain(mainFieldOptions());
+  }
   const sf = $("skip-field");
   let cur = getSel(sf);
   const opts = [{ label: "(no protection)", value: null }, ...Object.values(info)
@@ -999,13 +1056,13 @@ async function refresh() {
   render();
 }
 
-function plansFor(layer, asg) {
+function plansFor(layer, asg, main = App.main) {
   const plan = [], missing = [], errs = [], warns = [];
   for (const a of asg) {
     const f = findField(layer, a.field);
     if (!f) { missing.push(a.field); continue; }
     if (a.how === "copy") {
-      const mf = App.main ? findField(App.main, a.main) : null;
+      const mf = main ? findField(main, a.main) : null;
       if (!mf) { errs.push(`${a.field}: choose the main field to copy from`); continue; }
       plan.push({ name: f.name, f, kind: "copy", main: mf.name, mf });
       continue;
@@ -1018,11 +1075,15 @@ function plansFor(layer, asg) {
   }
   return { plan, missing, errs, warns };
 }
-function plans(layer) {
-  return App.rules.map((r, i0) => {
+// specs: [{sets, gField, gVals}] – from the rules on screen, or from a settings file
+function uiSpecs() {
+  return App.rules.map(r => { const [gf, gv] = r.gate(); return { sets: r.sets.assignments(), setMain: r.mainSets.assignments(), gField: gf, gVals: gv }; });
+}
+function plans(layer, main = App.main, specs = uiSpecs()) {
+  return specs.map((r, i0) => {
     const i = i0 + 1;
-    let { plan, missing, errs, warns } = plansFor(layer, r.sets.assignments());
-    const [gf, gv] = r.gate();
+    let { plan, missing, errs, warns } = plansFor(layer, r.sets, main);
+    const gf = r.gField, gv = r.gVals || new Set();
     const gdef = gf ? findField(layer, gf) : null;
     if (plan.length && gf && !gdef) { warns.push(`Rule ${i}: this layer has no ${gf}, so rule ${i} does not change it`); plan = []; }
     return { plan, missing: missing.map(m => `rule ${i}: ${m}`), errs: errs.map(e => `Rule ${i}: ${e}`), warns, gdef, gv };
@@ -1182,6 +1243,8 @@ async function layerLoaded() {
   render();
   $("step2").classList.remove("hidden");
   $("step3").classList.remove("hidden");
+  $("step4").classList.remove("hidden");
+  $("results").classList.remove("hidden");
 }
 
 // ---------------------------------------------------------------- save / load
@@ -1261,7 +1324,7 @@ function download(name, text, type) {
 // ---------------------------------------------------------------- run
 function setBusy(on) {
   App.busy = on;
-  for (const id of ["btn-preview", "btn-run", "btn-loadset", "btn-import", "p-load"]) $(id).disabled = on;
+  for (const id of ["btn-preview", "btn-run", "btn-loadset", "btn-import", "p-load", "c-preview", "c-run"]) $(id).disabled = on;
 }
 
 async function run(dry) {
@@ -1273,78 +1336,129 @@ async function run(dry) {
   finally { setBusy(false); }
 }
 
-async function runInner(dry) {
-  const main = App.main;
-  if (!main) { say("Choose the main layer first."); return; }
-  if (!App.rules.length) { say("Add at least one rule in step 2."); return; }
-  if (!dry && !$("confirm").checked) { say("Tick the confirmation box before applying."); return; }
-  const chosen = App.nodes.filter(n => n.cb && n.cb.checked);
-  if (!chosen.length) { say("Tick at least one related layer or table to update."); return; }
-  const need = new Set();
-  for (const n of chosen) { let p = n; while (p) { need.add(p); p = p.parent; } }
-  const skipf = getSel($("skip-field"));
-  const skip = new Set(splitLower($("skip-vals").value));
-
-  // which main records each rule picks
-  const ruleIds = [], union = new Set();
-  for (const [i0, r] of App.rules.entries()) {
-    const i = i0 + 1;
-    if (!r.sets.assignments().length) { say(`Rule ${i}: add at least one field to set.`); return; }
-    let where, ids;
-    try {
-      where = r.where();
-      ids = new Set((await rest(main.url + "/query", { where, returnIdsOnly: true }, "POST")).objectIds || []);
-    } catch (e) { say(`Rule ${i}: could not read the main layer: ${e.message}`); return; }
-    if (where.replace(/\s/g, "") === "1=1") {
-      if (!dry) { say(`Rule ${i} has no conditions, so every main record would count. Add at least one condition before applying.`); return; }
-      say(`Note: rule ${i} has no conditions, so every main record counts.`);
-    }
-    say(`Rule ${i}: ${ids.size} main records · ${r.describe()}`);
-    ruleIds.push(ids);
-    ids.forEach(x => union.add(x));
+// ---------------------------------------------------------------- the cascade (shared by step 3 and step 4)
+// specs: [{where, sets, setMain, gField, gVals}] · nodes: from discover()
+// opts: {dry, label, report, chosen(node) → update this layer?, skipf, skip: Set}
+const fmtSets = a => a.map(s => `${s.field} = ` + (s.how === "copy" ? `main ${s.main}` : String(s.value))).join(", ");
+function diffsFor(a, plan, src, oid, problems, bad, root) {
+  // values to write on record a for one rule: changed static/copied values, plus today/now dates
+  // (dates only when something else changes, or when the date is still empty)
+  let diffs = {};
+  for (const p of plan) {
+    if (p.kind === "dynamic") continue;
+    let v;
+    if (p.kind === "copy") {
+      const raw = attr(src || {}, p.main);
+      try { v = copyFor(p.f, p.mf, raw); }
+      catch (e) { problems.push(`OBJECTID ${oid}: main ${p.main} '${raw}' cannot go into ${p.name}: ${e.message}`); if (bad) bad.add(root); continue; }
+      if (v === null) continue;
+    } else v = p.value;
+    if (!same(attr(a, p.name), v)) diffs[p.name] = v;
   }
-  if (!union.size) { say("Nothing to cascade."); return; }
+  const dyn = plan.filter(p => p.kind === "dynamic");
+  if (Object.keys(diffs).length) for (const p of dyn) diffs[p.name] = p.value;
+  else {
+    diffs = {};
+    for (const p of dyn) { const cur = attr(a, p.name); if (cur === null || cur === undefined || cur === "") diffs[p.name] = p.value; }
+  }
+  return diffs;
+}
+
+async function applyUpdates(layer, oidf, todo, label, where, txt, report) {
+  let ok = 0;
+  const fail = [];
+  for (let i = 0; i < todo.length; i += BATCH) {
+    const batch = todo.slice(i, i + BATCH);
+    try {
+      const res = await rest(layer.url + "/updateFeatures", {
+        features: batch.map(([oid, nw]) => ({ attributes: { ...nw, [oidf]: oid } })), rollbackOnFailure: false }, "POST");
+      const results = res.updateResults || [];
+      batch.forEach(([oid, nw, old], j) => {
+        const r = results[j];
+        if (r && r.success) { ok++; report.push([label, where, oid, txt(old), txt(nw), "updated"]); }
+        else {
+          const msg = (r && r.error && r.error.description) || "failed";
+          fail.push([oid, msg]);
+          report.push([label, where, oid, txt(old), txt(nw), "FAILED: " + msg]);
+        }
+      });
+    } catch (e) {
+      for (const [oid, nw, old] of batch) { fail.push([oid, e.message]); report.push([label, where, oid, txt(old), txt(nw), "FAILED: " + e.message]); }
+    }
+  }
+  return [ok, fail];
+}
+
+async function cascade(main, specs, nodes, opts) {
+  const { dry, label, report } = opts;
+  const res = { matched: 0, change: 0, ok: 0, fail: 0, mainChange: 0, mainOk: 0, hasMain: false };
   const num = (a, b) => a - b;
 
+  // which main records each rule picks
+  const ruleIds = [];
+  for (const [i0, r] of specs.entries()) {
+    const i = i0 + 1;
+    let ids;
+    try { ids = new Set((await rest(main.url + "/query", { where: r.where, returnIdsOnly: true }, "POST")).objectIds || []); }
+    catch (e) { throw new Error(`Rule ${i}: the condition could not run on the main layer: ${e.message}`); }
+    say(`Rule ${i}: ${ids.size} main records · when ${r.where} → related: ${fmtSets(r.sets) || "(none)"}`
+      + (r.gField ? ` (only if related ${r.gField} is now ${[...r.gVals].sort().join(", ")})` : "")
+      + (r.setMain.length ? ` · main: ${fmtSets(r.setMain)}` : ""));
+    ruleIds.push(ids);
+  }
+  const union = new Set();
+  ruleIds.forEach(s => s.forEach(x => union.add(x)));
+  res.matched = union.size;
+  if (!union.size) { say("No main records match. Nothing to do."); return res; }
+  const anyMain = specs.some(r => r.setMain.length);
+  const badRoots = new Set();   // main records whose related updates had problems: their own fields are not changed
+
+  for (const n of nodes) if (!n.error) n.per = plans(n.layer, main, specs);
+  const need = new Set();
+  for (const n of nodes) if (!n.error && opts.chosen(n)) { let p = n; while (p) { need.add(p); p = p.parent; } }
+  if (!need.size && !anyMain) throw new Error("None of the related layers/tables has a field the rules set.");
+
   // main values to copy
-  const mnames = [...new Set(App.rules.flatMap(r => r.sets.assignments().filter(a => a.how === "copy" && a.main).map(a => a.main)))].sort();
+  const mnames = [...new Set(nodes.filter(n => need.has(n) && opts.chosen(n))
+    .flatMap(n => n.per.flatMap(pl => pl.plan.filter(p => p.kind === "copy").map(p => p.main))))].sort();
   const mainVals = new Map();
   if (mnames.length) {
     const moid = oidField(main), ids = [...union].sort(num);
-    try {
-      for (let i = 0; i < ids.length; i += BATCH) {
-        const fs = await rest(main.url + "/query", { objectIds: ids.slice(i, i + BATCH).join(","),
-          outFields: [moid, ...mnames].join(","), returnGeometry: false }, "POST");
-        for (const rec of fs.features || []) mainVals.set(attr(rec.attributes, moid), rec.attributes);
-      }
-    } catch (e) { say(`Could not read the main values to copy: ${e.message}`); return; }
+    for (let i = 0; i < ids.length; i += BATCH) {
+      const fs = await rest(main.url + "/query", { objectIds: ids.slice(i, i + BATCH).join(","),
+        outFields: [moid, ...mnames].join(","), returnGeometry: false }, "POST");
+      for (const rec of fs.features || []) mainVals.set(attr(rec.attributes, moid), rec.attributes);
+    }
   }
 
   const idsOf = new Map([[null, [...union].sort(num)]]);
   const rootOf = new Map([[null, new Map([...union].map(i => [i, i]))]]);
-  const report = [], totals = [];
-  const steps = App.nodes.filter(n => !n.error && need.has(n));
+  const steps = nodes.filter(n => !n.error && need.has(n));
   const prog = $("progress");
-  prog.max = Math.max(steps.length, 1); prog.value = 0; prog.classList.remove("hidden");
+  prog.max = Math.max(steps.length + (anyMain ? 1 : 0), 1); prog.value = 0; prog.classList.remove("hidden");
 
   for (const n of steps) {
     const pkey = n.parent || null;
     const parentLayer = n.parent ? n.parent.layer : main;
     const parentIds = idsOf.get(pkey) || [], proot = rootOf.get(pkey) || new Map();
     const child = n.layer, oidf = n.oid, pad = "   ".repeat(n.depth);
-    const per = n.cb.checked ? plans(child) : [];
-    for (const pl of per) for (const t of pl.errs) say(`${pad}  ! ${n.name}: ${t} (this field is skipped here)`);
+    const per = opts.chosen(n) ? n.per : [];
+    for (const pl of per) {
+      for (const t of pl.errs) { say(`${pad}  ! ${n.name}: ${t} (this field is skipped here)`); res.fail++; }
+      for (const t of pl.warns) say(`${pad}  ! ${n.name}: ${t}`);
+    }
     const active = per.some(pl => pl.plan.length);
-    const sk = (active && skipf && skip.size) ? findField(child, skipf) : null;
+    if (active && !n.editable) say(`${pad}  ! ${n.name}: editing (Update) is not enabled on this layer; it will likely be refused.`);
+    const sk = (active && opts.skipf && opts.skip.size) ? findField(child, opts.skipf) : null;
     const skn = sk ? sk.name : null;
     const fnames = [...per.flatMap(pl => pl.plan.map(p => p.name)), ...per.filter(pl => pl.plan.length && pl.gdef).map(pl => pl.gdef.name)];
     const outFields = [...new Set([oidf, ...fnames, ...(skn ? [skn] : [])])].join(",");
     const recs = new Map(), roots = new Map();
     try {
       for (let i = 0; i < parentIds.length; i += BATCH) {
-        const res = await rest(parentLayer.url + "/queryRelatedRecords", { objectIds: parentIds.slice(i, i + BATCH).join(","),
+        const rr = await rest(parentLayer.url + "/queryRelatedRecords", { objectIds: parentIds.slice(i, i + BATCH).join(","),
           relationshipId: String(n.rel_id), outFields, returnGeometry: false }, "POST");
-        for (const g of res.relatedRecordGroups || []) {
+        for (const g of rr.relatedRecordGroups || []) {
           const root = proot.get(g.objectId);
           for (const rec of g.relatedRecords || []) {
             const a = rec.attributes, oid = attr(a, oidf);
@@ -1355,23 +1469,21 @@ async function runInner(dry) {
       }
     } catch (e) {
       say(`${pad}• ${n.name}: could not read related records: ${e.message}`);
-      report.push([n.name, "", "", "", "read failed: " + e.message]);
+      report.push([label, n.name, "", "", "", "read failed: " + e.message]);
+      res.fail++;
+      parentIds.forEach(i => badRoots.add(proot.get(i)));
       idsOf.set(n, []); rootOf.set(n, new Map());
       prog.value += 1;
       continue;
     }
     idsOf.set(n, [...recs.keys()].sort(num)); rootOf.set(n, roots);
-    if (!active) {
-      say(`${pad}• ${n.name} (${n.kind}): ${recs.size} related records · followed only`);
-      prog.value += 1;
-      continue;
-    }
+    if (!active) { say(`${pad}• ${n.name} (${n.kind}): ${recs.size} related records · followed only`); prog.value += 1; continue; }
 
     const todo = [], problems = [];
     let kept = 0, gated = 0;
     for (const [oid, a] of recs) {
       const root = roots.get(oid);
-      if (skn && skip.has(String(attr(a, skn) ?? "").trim().toLowerCase())) { kept++; continue; }
+      if (skn && opts.skip.has(String(attr(a, skn) ?? "").trim().toLowerCase())) { kept++; continue; }
       const nw = {};
       let matched = false, passed = false;
       per.forEach((pl, ri) => {
@@ -1379,58 +1491,18 @@ async function runInner(dry) {
         matched = true;
         if (pl.gdef && !pl.gv.has(String(attr(a, pl.gdef.name) ?? "").trim().toLowerCase())) return;
         passed = true;
-        let diffs = {};
-        for (const p of pl.plan) {
-          if (p.kind === "dynamic") continue;
-          let v;
-          if (p.kind === "copy") {
-            const raw = attr(mainVals.get(root) || {}, p.main);
-            try { v = copyFor(p.f, p.mf, raw); }
-            catch (e) { problems.push(`OBJECTID ${oid}: main ${p.main} '${raw}' cannot go into ${p.name}: ${e.message}`); continue; }
-            if (v === null) continue;
-          } else v = p.value;
-          if (!same(attr(a, p.name), v)) diffs[p.name] = v;
-        }
-        const dyn = pl.plan.filter(p => p.kind === "dynamic");
-        if (Object.keys(diffs).length) for (const p of dyn) diffs[p.name] = p.value;
-        else {
-          diffs = {};
-          for (const p of dyn) { const cur = attr(a, p.name); if (cur === null || cur === undefined || cur === "") diffs[p.name] = p.value; }
-        }
-        Object.assign(nw, diffs);
+        Object.assign(nw, diffsFor(a, pl.plan, mainVals.get(root), oid, problems, badRoots, root));
       });
       if (matched && !passed) gated++;
       if (Object.keys(nw).length) todo.push([oid, nw, Object.fromEntries(Object.keys(nw).map(k => [k, attr(a, k)]))]);
     }
-
     const fdefs = {};
     for (const pl of per) for (const p of pl.plan) fdefs[p.name] = p.f;
     const txt = d => Object.entries(d).map(([k, v]) => `${k}=${show(fdefs[k], v)}`).join("; ");
-    let ok = 0;
-    const fail = [];
-    if (dry) {
-      for (const [oid, nw, old] of todo) report.push([n.name, oid, txt(old), txt(nw), "would update"]);
-    } else {
-      for (let i = 0; i < todo.length; i += BATCH) {
-        const batch = todo.slice(i, i + BATCH);
-        try {
-          const res = await rest(child.url + "/updateFeatures", {
-            features: batch.map(([oid, nw]) => ({ attributes: { ...nw, [oidf]: oid } })), rollbackOnFailure: false }, "POST");
-          const results = res.updateResults || [];
-          batch.forEach(([oid, nw, old], j) => {
-            const r = results[j];
-            if (r && r.success) { ok++; report.push([n.name, oid, txt(old), txt(nw), "updated"]); }
-            else {
-              const msg = (r && r.error && r.error.description) || "failed";
-              fail.push([oid, msg]);
-              report.push([n.name, oid, txt(old), txt(nw), "FAILED: " + msg]);
-            }
-          });
-        } catch (e) {
-          for (const [oid, nw, old] of batch) { fail.push([oid, e.message]); report.push([n.name, oid, txt(old), txt(nw), "FAILED: " + e.message]); }
-        }
-      }
-    }
+    let ok = 0, fail = [];
+    if (dry) for (const [oid, nw, old] of todo) report.push([label, n.name, oid, txt(old), txt(nw), "would update"]);
+    else [ok, fail] = await applyUpdates(child, oidf, todo, label, n.name, txt, report);
+    fail.forEach(([oid]) => badRoots.add(roots.get(oid)));
     const already = recs.size - todo.length - kept - gated;
     say(`${pad}• ${n.name} (${n.kind}): ${recs.size} related · ${already} already set or not matched`
       + (kept ? ` · ${kept} kept (protected)` : "")
@@ -1440,21 +1512,272 @@ async function runInner(dry) {
     for (const t of problems.slice(0, 3)) say(`${pad}    ! ${t}`);
     if (problems.length > 3) say(`${pad}    ! …and ${problems.length - 3} more values that could not be copied`);
     if (fail.length) say(`${pad}    First error: ${fail[0][1]}`);
-    totals.push([todo.length, ok, fail.length]);
+    res.change += todo.length; res.ok += ok; res.fail += fail.length + problems.length;
     prog.value += 1;
   }
 
-  if (dry) say(`\n${totals.reduce((s, t) => s + t[0], 0)} related records would be updated. Nothing was changed.`);
-  else say(`\nDone: ${totals.reduce((s, t) => s + t[1], 0)} updated, ${totals.reduce((s, t) => s + t[2], 0)} failed.`);
-  if (report.length) {
-    const d = new Date();
-    const stamp = `${d.getFullYear()}${pad2(d.getMonth() + 1)}${pad2(d.getDate())}_${pad2(d.getHours())}${pad2(d.getMinutes())}`;
-    const name = `${slug()}_${dry ? "preview" : "apply"}_${stamp}.csv`;
-    const csvCell = v => { const s = String(v ?? ""); return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
-    const csv = "﻿" + [["Related layer/table", "ObjectID", "Old values", "New values", "Result"], ...report]
-      .map(r => r.map(csvCell).join(",")).join("\r\n");
-    sayEl(h("a", { href: "#", onclick: e => { e.preventDefault(); download(name, csv, "text/csv;charset=utf-8"); } }, `⬇ Download details (${name})`));
+  if (anyMain) await updateMain(main, specs, ruleIds, badRoots, opts, res);
+  prog.value = prog.max;
+  return res;
+}
+
+async function updateMain(main, specs, ruleIds, badRoots, opts, res) {
+  // the "Then also on the main record" fields, on the main records each rule matched
+  const { dry, label, report } = opts;
+  const mname = main.props.name, moid = oidField(main);
+  res.hasMain = true;
+  const per = specs.map((r, i0) => {
+    const pl = plansFor(main, r.setMain, main);
+    pl.missing.forEach(m => { say(`  ! MAIN ${mname}: rule ${i0 + 1}: field '${m}' is not in the main layer (skipped)`); res.fail++; });
+    pl.errs.forEach(e => { say(`  ! MAIN ${mname}: rule ${i0 + 1}: ${e} (field skipped)`); res.fail++; });
+    pl.warns.forEach(w => say(`  ! MAIN ${mname}: rule ${i0 + 1}: ${w}`));
+    return pl;
+  });
+  const active = per.map((pl, ri) => [ri, pl]).filter(([, pl]) => pl.plan.length);
+  if (!active.length) return;
+  if (!canUpdate(main)) say(`  ! MAIN ${mname}: editing (Update) is not enabled on the main layer; it will likely be refused.`);
+  const all = new Set();
+  active.forEach(([ri]) => ruleIds[ri].forEach(x => all.add(x)));
+  const held = [...all].filter(i => badRoots.has(i)).sort((a, b) => a - b);
+  const ids = [...all].filter(i => !badRoots.has(i)).sort((a, b) => a - b);
+  const names = [...new Set([moid, ...active.flatMap(([, pl]) => pl.plan.flatMap(p => p.kind === "copy" ? [p.name, p.main] : [p.name]))])];
+  const cur = new Map();
+  for (let i = 0; i < ids.length; i += BATCH) {
+    const fs = await rest(main.url + "/query", { objectIds: ids.slice(i, i + BATCH).join(","), outFields: names.join(","), returnGeometry: false }, "POST");
+    for (const rec of fs.features || []) cur.set(attr(rec.attributes, moid), rec.attributes);
   }
+  const todo = [], problems = [];
+  for (const oid of ids) {
+    const a = cur.get(oid);
+    if (!a) continue;
+    const nw = {};
+    for (const [ri, pl] of active) if (ruleIds[ri].has(oid)) Object.assign(nw, diffsFor(a, pl.plan, a, oid, problems));
+    if (Object.keys(nw).length) todo.push([oid, nw, Object.fromEntries(Object.keys(nw).map(k => [k, attr(a, k)]))]);
+  }
+  const fdefs = {};
+  for (const [, pl] of active) for (const p of pl.plan) fdefs[p.name] = p.f;
+  const txt = d => Object.entries(d).map(([k, v]) => `${k}=${show(fdefs[k], v)}`).join("; ");
+  const where = `MAIN: ${mname}`;
+  let ok = 0, fail = [];
+  if (dry) for (const [oid, nw, old] of todo) report.push([label, where, oid, txt(old), txt(nw), "would update"]);
+  else [ok, fail] = await applyUpdates(main, moid, todo, label, where, txt, report);
+  for (const oid of held) report.push([label, where, oid, "", "", "not changed: its related records had problems"]);
+  say(`• MAIN ${mname}: ${ids.length + held.length} matched · ${ids.length - todo.length} already set`
+    + (held.length ? ` · ${held.length} held back (related records had problems)` : "")
+    + (dry ? ` · ${todo.length} would change` : ` · ${ok} updated · ${fail.length} failed`)
+    + `  [${Object.keys(fdefs).join(", ")}]`);
+  for (const t of problems.slice(0, 3)) say(`    ! ${t}`);
+  if (fail.length) say(`    First error: ${fail[0][1]}`);
+  res.mainChange = todo.length; res.mainOk = ok;
+  res.fail += fail.length + problems.length;
+}
+
+function reportLink(report, dry, prefix) {
+  if (!report.length) return;
+  const d = new Date();
+  const stamp = `${d.getFullYear()}${pad2(d.getMonth() + 1)}${pad2(d.getDate())}_${pad2(d.getHours())}${pad2(d.getMinutes())}`;
+  const name = `${prefix}_${dry ? "preview" : "apply"}_${stamp}.csv`;
+  const csvCell = v => { const s = String(v ?? ""); return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+  const csv = "﻿" + [["Item", "Layer/table", "ObjectID", "Old values", "New values", "Result"], ...report]
+    .map(r => r.map(csvCell).join(",")).join("\r\n");
+  sayEl(h("a", { href: "#", onclick: e => { e.preventDefault(); download(name, csv, "text/csv;charset=utf-8"); } }, `⬇ Download details (${name})`));
+}
+const resultText = (r, dry) => `${r.matched} main matched · ` + (dry ? `${r.change} would change` : `${r.ok} updated`)
+  + (r.hasMain ? (dry ? ` · main ${r.mainChange} would change` : ` · main ${r.mainOk} updated`) : "")
+  + (r.fail ? ` · ${r.fail} failed` : "");
+
+// ---------------------------------------------------------------- step 3: this main layer
+async function runInner(dry) {
+  const main = App.main;
+  if (!main) { say("Choose the main layer first."); return; }
+  if (!App.rules.length) { say("Add at least one rule in step 2."); return; }
+  if (!dry && !$("confirm").checked) { say("Tick the confirmation box before applying."); return; }
+  let specs;
+  try { specs = App.rules.map(r => r.spec()); } catch (e) { say("Fix the conditions in step 2 first: " + e.message); return; }
+  for (const [i0, s] of specs.entries()) {
+    if (!s.sets.length && !s.setMain.length) { say(`Rule ${i0 + 1}: add at least one field to set.`); return; }
+    if (s.where.replace(/\s/g, "") === "1=1") {
+      if (!dry) { say(`Rule ${i0 + 1} has no conditions, so every main record would count. Add at least one condition before applying.`); return; }
+      say(`Note: rule ${i0 + 1} has no conditions, so every main record counts.`);
+    }
+  }
+  const anyMain = specs.some(s => s.setMain.length);
+  if (!App.nodes.some(n => n.cb && n.cb.checked) && !anyMain) { say("Tick at least one related layer or table to update."); return; }
+  const report = [];
+  const r = await cascade(main, specs, App.nodes, { dry, label: main.props.name, report,
+    chosen: n => !!(n.cb && n.cb.checked), skipf: getSel($("skip-field")), skip: new Set(splitLower($("skip-vals").value)) });
+  say(dry ? `\n${resultText(r, true)}. Nothing was changed.` : `\nDone: ${resultText(r, false)}.`);
+  reportLink(report, dry, slug());
+}
+
+// ---------------------------------------------------------------- step 4: many items from a control table
+const TRUE_WORDS = new Set(["true", "yes", "y", "1", "t", "on", "x"]);
+const FALSE_WORDS = new Set(["false", "no", "n", "0", "f", "off"]);
+const truthy = v => typeof v === "boolean" ? v : typeof v === "number" ? v !== 0 : TRUE_WORDS.has(String(v ?? "").trim().toLowerCase());
+function falseValue(f, cur) {
+  const codes = codesOf(f);
+  if (codes.length) { const c = codes.find(([c, n]) => FALSE_WORDS.has(String(c).trim().toLowerCase()) || FALSE_WORDS.has(String(n).trim().toLowerCase())); return c ? c[0] : null; }
+  if (NUM_TYPES.has(ftype(f))) return 0;
+  const s = String(cur ?? "").trim();
+  const w = ({ true: "false", yes: "no", y: "n", 1: "0", t: "f", on: "off", x: "" })[s.toLowerCase()] ?? "false";
+  return (s.length > 1 && s === s.toUpperCase() && /[A-Z]/.test(s)) ? w.toUpperCase() : (/^[A-Z]/.test(s) ? w.charAt(0).toUpperCase() + w.slice(1) : w);
+}
+async function layersOf(target) {
+  target = String(target).trim();
+  if (/^https?:\/\//i.test(target)) {
+    const l = await loadLayer(target);
+    if (l.props.fields) return [l];
+    return Promise.all([...(l.props.layers || []), ...(l.props.tables || [])].map(x => loadLayer(`${normUrl(target)}/${x.id}`)));
+  }
+  const it = await rest(`${sharing()}/content/items/${encodeURIComponent(target)}`);
+  if (!it.url) throw new Error(`Item ${target} has no service URL (is it a feature layer?).`);
+  return layersOf(it.url);
+}
+async function findMainFor(target, want, hint) {
+  const subs = await layersOf(target);
+  if (!subs.length) throw new Error("This item has no layers or tables.");
+  want = String(want ?? "").trim();
+  if (want) {
+    const m = subs.find(l => String(l.props.id) === want || String(l.props.name || "").toLowerCase() === want.toLowerCase());
+    if (m) return m;
+    throw new Error(`'${want}' is not a layer or table here. It has: ${subs.map(l => `${l.props.name} (id ${l.props.id})`).join(", ")}`);
+  }
+  if (hint) { const m = subs.find(l => normUrl(l.url) === normUrl(hint)); if (m) return m; }
+  const roles = l => new Set((l.props.relationships || []).map(r => r.role));
+  return subs.find(l => roles(l).has("esriRelRoleOrigin") && !roles(l).has("esriRelRoleDestination"))
+    || subs.find(l => roles(l).has("esriRelRoleOrigin"))
+    || (subs.length === 1 ? subs[0] : (() => { throw new Error("Could not tell which layer is the main one. Fill the main_layer column."); })());
+}
+function specsFromSaved(saved) {
+  let rules = saved.rules;
+  if (rules == null) {
+    const sets = saved.sets || (saved.field ? [{ field: saved.field, value: saved.value }] : []);
+    rules = [{ filter: saved.filter, sets }];
+  }
+  const norm = list => (list || []).filter(s => s && s.field).map(s => ({ field: s.field, how: s.how === "copy" ? "copy" : "value", value: s.value, main: s.main }));
+  return rules.map(r => {
+    const gv = new Set(splitLower(r.g_values));
+    return { where: ((r.filter || {}).where || "").trim() || "1=1", sets: norm(r.sets), setMain: norm(r.set_main),
+             gField: (r.g_field && gv.size) ? r.g_field : null, gVals: gv };
+  });
+}
+async function settingsFromItem(ref) {
+  if (!/^[0-9a-f]{32}$/i.test(ref)) throw new Error(`settings_file '${ref}': on the web page this must be the item ID of a settings file uploaded to ArcGIS.`);
+  const saved = await rest(`${sharing()}/content/items/${ref}/data`);
+  return { specs: specsFromSaved(saved), main_url: saved.main_url, saved: saved.saved,
+           keys: new Set((saved.update || []).map(u => normUrl(u.url) + "|" + u.rel_id)),
+           origin_only: saved.origin_only, recursive: saved.recursive,
+           skipf: saved.skip_field || null, skip: new Set(splitLower(saved.skip_values)) };
+}
+async function queryAll(url, params) {
+  const out = [];
+  let offset = 0;
+  for (;;) {
+    const r = await rest(url + "/query", { ...params, resultOffset: offset, resultRecordCount: 1000 }, "POST");
+    out.push(...(r.features || []));
+    if (!r.exceededTransferLimit || !(r.features || []).length) return out;
+    offset += r.features.length;
+  }
+}
+
+async function runControl(dry) {
+  if (App.busy) return;
+  logEl().replaceChildren();
+  setBusy(true);
+  try { await runControlInner(dry); }
+  catch (e) { say("Stopped: " + (e.message || e)); }
+  finally { setBusy(false); }
+}
+async function runControlInner(dry) {
+  if (!dry && !$("confirm").checked) { say("Tick the confirmation box in step 3 before applying."); return; }
+  const ref = $("c-item").value.trim();
+  if (!ref) { say("Enter the control table's item ID or URL."); return; }
+  try { localStorage.setItem("status_cascade_control", JSON.stringify({ ref, table: $("c-table").value, idf: $("c-idf").value, chf: $("c-chf").value })); } catch (e) { /* ignore */ }
+  let template = null, templateErr = "";
+  try { template = App.rules.map(r => r.spec()); } catch (e) { templateErr = e.message; }
+  if (!App.rules.length) templateErr = "there are no rules in step 2";
+
+  // the control table
+  const subs = await layersOf(ref);
+  const want = $("c-table").value.trim();
+  const ctl = want ? subs.find(l => String(l.props.id) === want || String(l.props.name || "").toLowerCase() === want.toLowerCase())
+                   : (subs.find(l => kindOf(l) === "Table") || subs[0]);
+  if (!ctl) throw new Error(`'${want}' is not a table in the control item.`);
+  const idf = findField(ctl, $("c-idf").value.trim()), chf = findField(ctl, $("c-chf").value.trim());
+  if (!idf || !chf) throw new Error(`The control table has no field '${!idf ? $("c-idf").value : $("c-chf").value}'. Its fields: ${fieldsOf(ctl).map(f => f.name).join(", ")}`);
+  const lf = findField(ctl, "main_layer"), sf = findField(ctl, "settings_file"), rf = findField(ctl, "last_result"), df = findField(ctl, "last_run");
+  const coid = oidField(ctl);
+  const rows = (await queryAll(ctl.url, { where: "1=1", outFields: "*", returnGeometry: false })).map(f => f.attributes)
+    .sort((a, b) => (attr(a, coid) || 0) - (attr(b, coid) || 0));
+  const todo = rows.filter(a => truthy(attr(a, chf.name)));
+  say(`${dry ? "PREVIEW (nothing is written)" : "LIVE RUN"} · control table: ${ctl.props.name} · ${rows.length} rows · ${todo.length} with ${chf.name} = true`);
+
+  const report = [], back = [];
+  let jobsFailed = 0, sumChange = 0, sumOk = 0, sumFail = 0;
+  for (const [k0, a] of todo.entries()) {
+    const target = String(attr(a, idf.name) ?? "").trim();
+    say("");
+    say(`===== ${k0 + 1}/${todo.length} · control row OBJECTID ${attr(a, coid)} · ${target || "(no ID)"} =====`);
+    let msg, ok = false;
+    try {
+      if (!target) throw new Error(`${idf.name} is empty`);
+      const sref = sf ? String(attr(a, sf.name) ?? "").trim() : "";
+      let cfg = {}, specs;
+      if (sref) { cfg = await settingsFromItem(sref); specs = cfg.specs; }
+      else { if (templateErr) throw new Error("No settings_file and the rules in step 2 can't be used: " + templateErr); specs = template; }
+      for (const [i0, s] of specs.entries()) {
+        if (!s.sets.length && !s.setMain.length) throw new Error(`Rule ${i0 + 1}: nothing to set.`);
+        if (s.where.replace(/\s/g, "") === "1=1" && !dry) throw new Error(`Rule ${i0 + 1} has no conditions, so every main record would count.`);
+      }
+      const main = await findMainFor(target, lf ? attr(a, lf.name) : "", cfg.main_url);
+      say(`Item ${target} · main: ${main.props.name} · rules from ${sref ? `settings item ${sref}` + (cfg.saved ? ` (saved ${cfg.saved})` : "") : "step 2"}`);
+      const nodes = await discover(main, cfg.origin_only ?? $("origin-only").checked, cfg.recursive ?? $("recursive").checked);
+      nodes.filter(n => n.error).forEach(n => say(`   ! could not open related ${n.name}: ${n.error}`));
+      const keys = (cfg.keys && cfg.keys.size && cfg.main_url && normUrl(cfg.main_url) === normUrl(main.url)) ? cfg.keys : null;
+      const r = await cascade(main, specs, nodes, { dry, label: target, report,
+        chosen: n => !n.error && n.per.some(p => p.plan.length) && (!keys || keys.has(normUrl(n.url) + "|" + n.rel_id)),
+        skipf: sref ? cfg.skipf : getSel($("skip-field")), skip: sref ? cfg.skip : new Set(splitLower($("skip-vals").value)) });
+      sumChange += r.change; sumOk += r.ok; sumFail += r.fail;
+      ok = !r.fail;
+      if (!ok) jobsFailed++;
+      msg = `${dry ? "PREVIEW" : (ok ? "OK" : "PARTLY FAILED")}: ${resultText(r, dry)}`;
+    } catch (e) {
+      jobsFailed++;
+      msg = "ERROR: " + e.message;
+    }
+    say(msg);
+    back.push([a, msg, ok]);
+  }
+
+  // results back to the control table (live runs only)
+  if (!dry && back.length) {
+    const now = new Date();
+    const updates = back.map(([a, msg, ok]) => {
+      const up = {};
+      if (rf && ftype(rf) === "String") up[rf.name] = msg.slice(0, rf.length || 255);
+      if (df) {
+        if (ftype(df) === "Date") up[df.name] = now.getTime();
+        else if (ftype(df) === "DateOnly") up[df.name] = isoDate(now);
+        else if (ftype(df) === "String") up[df.name] = (fmtDT(now) + " UTC").slice(0, df.length || 255);
+      }
+      if (ok && $("c-reset").checked) { const fv = falseValue(chf, attr(a, chf.name)); if (fv !== null) up[chf.name] = fv; }
+      if (!Object.keys(up).length) return null;
+      up[coid] = attr(a, coid);
+      return { attributes: up };
+    }).filter(Boolean);
+    if (updates.length) {
+      try {
+        const res = await rest(ctl.url + "/updateFeatures", { features: updates, rollbackOnFailure: false }, "POST");
+        const bad = (res.updateResults || []).filter(r => !r.success).length;
+        say(`\nControl table updated (${updates.length - bad} rows${bad ? `, ${bad} failed` : ""})`);
+      } catch (e) { say(`\n! Could not write results to the control table: ${e.message}`); }
+    }
+  }
+  say("");
+  say(dry ? `DONE (preview): ${todo.length} items · ${sumChange} related records would be updated. Nothing was changed.`
+          : `DONE: ${todo.length} items · ${sumOk} related records updated · ${sumFail} failed.`);
+  if (jobsFailed) say(`${jobsFailed} of ${todo.length} items had problems (see above).`);
+  reportLink(report, dry, "control_table");
 }
 
 // ---------------------------------------------------------------- start
@@ -1503,6 +1826,12 @@ function wire() {
   $("import-file").onchange = e => { const f = e.target.files[0]; e.target.value = ""; if (f) importSettings(f); };
   $("btn-preview").onclick = () => run(true);
   $("btn-run").onclick = () => run(false);
+  $("c-preview").onclick = () => runControl(true);
+  $("c-run").onclick = () => runControl(false);
+  try {
+    const c = JSON.parse(localStorage.getItem("status_cascade_control") || "null");
+    if (c) { $("c-item").value = c.ref || ""; $("c-table").value = c.table || ""; $("c-idf").value = c.idf || "item_id"; $("c-chf").value = c.chf || "change"; }
+  } catch (e) { /* ignore */ }
 }
 
 (async function init() {
