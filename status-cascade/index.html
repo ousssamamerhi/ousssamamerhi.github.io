@@ -87,18 +87,18 @@
       <div class="note" style="font-size:13px">Sign in with your ArcGIS account. You will be taken to the ArcGIS sign-in page
         (ArcGIS username and password, or your organisation email) and brought back here.</div>
       <div id="si-buttons"></div>
-      <div class="orgbox">
-        <div><b>Your organisation's ArcGIS Online</b> <span class="muted small">(e.g. NPA – for organisation email logins)</span></div>
-        <div class="row" style="flex-wrap:nowrap">
-          <span class="muted">https://</span><input id="si-orgname" type="text" style="flex:1;min-width:80px" placeholder="npa">
-          <span class="muted">.maps.arcgis.com</span>
-        </div>
-        <button id="si-orgbtn" class="big">Sign in with my organisation</button>
-      </div>
       <div id="si-status" class="small" style="margin-top:8px"></div>
     </div>
     <details class="card fold" id="si-org-box">
       <summary>Another ArcGIS organisation or portal</summary>
+      <div><b>Another organisation's ArcGIS Online</b> <span class="muted small">(its own sign-in page, e.g. organisation email logins)</span></div>
+      <div class="row" style="flex-wrap:nowrap">
+        <span class="muted">https://</span><input id="si-orgname" type="text" style="flex:1;min-width:80px" placeholder="organisation short name">
+        <span class="muted">.maps.arcgis.com</span>
+      </div>
+      <button id="si-orgbtn">Sign in with this organisation</button>
+      <hr style="border:0;border-top:1px solid var(--line);margin:12px 0">
+      <div><b>ArcGIS Enterprise portal</b></div>
       <label class="f"><span>Portal URL</span><input id="si-portal" type="url" class="full" placeholder="https://www.arcgis.com or https://yourserver/portal"></label>
       <label class="f"><span>Client ID</span><input id="si-client" type="text" class="full" placeholder="App Client ID registered on that portal"></label>
       <div class="note">The app on the portal must have this page as a redirect URL: <code id="si-redirect"></code></div>
@@ -435,7 +435,6 @@ function showSignIn(msg) {
     return btn;
   }));
   if (!$("si-pw-portal").value) $("si-pw-portal").value = last || CFG.portals[0].url;
-  $("si-orgname").value = $("si-orgname").value || localStorage.getItem("status_cascade_org") || "";
   if (msg) $("si-status").innerHTML = `<span class='err'>${esc(msg)}</span>`;
 }
 
