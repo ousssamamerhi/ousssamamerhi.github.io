@@ -1,0 +1,1542 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Feature Layer Validator</title>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>
+:root{
+  --bg:#f4f6f9; --card:#fff; --ink:#1c2533; --muted:#667085; --line:#e3e7ee;
+  --brand:#0b4f71; --brand-2:#0e6d99; --brand-soft:#e6f1f7;
+  --ok:#17803d; --ok-soft:#e7f6ec; --warn:#b26a00; --warn-soft:#fff4e0; --err:#c0262d; --err-soft:#fdecec;
+  --radius:10px; --shadow:0 1px 2px rgba(16,24,40,.06),0 1px 3px rgba(16,24,40,.08);
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+header{background:var(--brand);color:#fff;padding:14px 24px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+header h1{font-size:18px;margin:0;font-weight:650;letter-spacing:.2px}
+header .sub{opacity:.8;font-size:13px}
+header .who{margin-left:auto;font-size:13px;display:flex;gap:10px;align-items:center}
+header .who .pill{background:rgba(255,255,255,.15);padding:4px 10px;border-radius:99px}
+main{max-width:1240px;margin:0 auto;padding:20px 20px 60px;display:flex;flex-direction:column;gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:18px 20px}
+.card h2{font-size:15px;margin:0 0 12px;display:flex;align-items:center;gap:10px}
+.card h2 .n{width:24px;height:24px;border-radius:50%;background:var(--brand);color:#fff;display:inline-grid;place-items:center;font-size:12px}
+.hidden{display:none!important}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
+.grow{flex:1 1 260px}
+label.f, .f{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted);font-weight:550}
+input[type=text],input[type=password],input[type=number],input[type=url],select,textarea{
+  font:inherit;color:var(--ink);border:1px solid #cfd6e0;border-radius:7px;padding:7px 9px;background:#fff;min-width:0;width:100%}
+textarea{resize:vertical}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--brand-soft);border-color:var(--brand-2)}
+button{font:inherit;border:1px solid #cfd6e0;background:#fff;color:var(--ink);border-radius:7px;padding:7px 13px;cursor:pointer;white-space:nowrap}
+button:hover{background:#f2f5f9}
+button.primary{background:var(--brand);border-color:var(--brand);color:#fff;font-weight:600}
+button.primary:hover{background:var(--brand-2)}
+button.danger{color:var(--err);border-color:#f0c4c6}
+button.ghost{border-color:transparent;background:transparent;padding:4px 8px;color:var(--muted)}
+button.ghost:hover{background:#eef1f5;color:var(--ink)}
+button:disabled{opacity:.5;cursor:not-allowed}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:12px}
+.tabs button{border:none;border-bottom:2px solid transparent;border-radius:0;background:none;padding:8px 12px;color:var(--muted)}
+.tabs button.on{color:var(--brand);border-bottom-color:var(--brand);font-weight:600}
+.note{font-size:12.5px;color:var(--muted)}
+.note code,.help code{background:#f0f2f6;padding:1px 5px;border-radius:4px;font-size:12px}
+.status{display:inline-flex;gap:6px;align-items:center;font-size:13px}
+.dot{width:8px;height:8px;border-radius:50%;background:#c3cad5}.dot.ok{background:var(--ok)}
+.kv{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px;margin-top:12px}
+.kv div{background:#f7f9fb;border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.kv b{display:block;font-size:11px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.4px}
+.badge{display:inline-block;font-size:11.5px;font-weight:650;padding:2px 8px;border-radius:99px}
+.badge.error{background:var(--err-soft);color:var(--err)}
+.badge.warning{background:var(--warn-soft);color:var(--warn)}
+.badge.ok{background:var(--ok-soft);color:var(--ok)}
+.badge.grey{background:#eef1f5;color:var(--muted)}
+/* rules */
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.toolbar select{width:auto;max-width:330px}
+.toolbar .sp{flex:1}
+#rulesList{display:flex;flex-direction:column;gap:10px}
+.rule{border:1px solid var(--line);border-left:4px solid var(--err);border-radius:8px;padding:10px 12px;background:#fcfdfe}
+.rule.warning{border-left-color:var(--warn)}
+.rule.off{opacity:.55}
+.rule-head{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.rule-head .idx{font-weight:700;color:var(--muted);font-size:12px;width:22px}
+.rule-head select.type{width:auto;max-width:320px;font-weight:600}
+.rule-head input.name{flex:1 1 200px}
+.rule-head select.sev{width:auto}
+.rule-head .acts{display:flex;gap:2px}
+.rule-params{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px;padding-left:30px}
+.param{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted);font-weight:550;flex:1 1 180px;max-width:320px}
+.param.wide{flex-basis:300px;max-width:520px}
+.param.chk{flex-direction:row;align-items:center;gap:6px;flex:0 0 auto;padding-top:18px}
+.param small{font-weight:400;color:#8a94a6;font-size:11.5px}
+.rule-desc{font-size:12px;color:var(--muted);padding-left:30px;margin-top:6px}
+.empty{padding:26px;text-align:center;color:var(--muted);border:1px dashed #cfd6e0;border-radius:8px}
+/* multi-select */
+details.ms{position:relative}
+details.ms summary{list-style:none;border:1px solid #cfd6e0;border-radius:7px;padding:7px 28px 7px 9px;background:#fff;cursor:pointer;color:var(--ink);font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;position:relative}
+details.ms summary::-webkit-details-marker{display:none}
+details.ms summary::after{content:"▾";position:absolute;right:9px;top:7px;color:var(--muted)}
+details.ms[open] summary{border-color:var(--brand-2)}
+.ms-pop{position:absolute;z-index:20;top:calc(100% + 4px);left:0;min-width:100%;width:max-content;max-width:420px;background:#fff;border:1px solid #cfd6e0;border-radius:8px;box-shadow:0 8px 24px rgba(16,24,40,.14);padding:8px}
+.ms-pop .ms-tools{display:flex;gap:6px;margin-bottom:6px}
+.ms-pop .ms-tools input{flex:1}
+.ms-list{max-height:240px;overflow:auto;display:flex;flex-direction:column}
+.ms-list label{display:flex;gap:7px;align-items:center;padding:4px 6px;border-radius:5px;font-weight:400;color:var(--ink);cursor:pointer}
+.ms-list label:hover{background:#f2f5f9}
+.ms-list label small{color:var(--muted)}
+/* progress */
+.progress{height:8px;background:#eef1f5;border-radius:99px;overflow:hidden;margin-top:10px}
+.progress i{display:block;height:100%;width:0;background:var(--brand-2);transition:width .2s}
+/* results */
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:6px 0 16px}
+.stat{border:1px solid var(--line);border-radius:9px;padding:12px 14px;background:#fff}
+.stat b{display:block;font-size:24px;font-weight:700;line-height:1.1}
+.stat span{font-size:12px;color:var(--muted)}
+.stat.ok b{color:var(--ok)} .stat.warning b{color:var(--warn)} .stat.error b{color:var(--err)}
+.bar{display:flex;height:10px;border-radius:99px;overflow:hidden;background:#eef1f5;margin-bottom:16px}
+.bar i{display:block;height:100%}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{text-align:left;padding:7px 9px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:11.5px;text-transform:uppercase;letter-spacing:.4px;color:var(--muted);background:#f7f9fb;position:sticky;top:0}
+tr.click{cursor:pointer} tr.click:hover td{background:#f5f9fc}
+.tbl-wrap{max-height:520px;overflow:auto;border:1px solid var(--line);border-radius:8px}
+a.oid{color:var(--brand-2);font-weight:600;cursor:pointer;text-decoration:none}
+a.oid:hover{text-decoration:underline}
+.pager{display:flex;gap:8px;align-items:center;justify-content:flex-end;margin-top:8px;font-size:12.5px;color:var(--muted)}
+h3{font-size:13px;margin:18px 0 8px;color:var(--ink)}
+/* modal & toast */
+.backdrop{position:fixed;inset:0;background:rgba(16,24,40,.45);display:grid;place-items:center;z-index:100;padding:20px}
+.modal{background:#fff;border-radius:12px;max-width:760px;width:100%;max-height:88vh;display:flex;flex-direction:column;box-shadow:0 20px 50px rgba(0,0,0,.25)}
+.modal header{background:none;color:var(--ink);border-bottom:1px solid var(--line);padding:14px 18px}
+.modal header h1{font-size:16px}
+.modal .body{padding:14px 18px;overflow:auto}
+.modal footer{padding:12px 18px;border-top:1px solid var(--line);display:flex;gap:8px;justify-content:flex-end}
+tr.hl td{background:var(--err-soft)}
+#toasts{position:fixed;right:16px;bottom:16px;display:flex;flex-direction:column;gap:8px;z-index:200;max-width:440px}
+.toast{background:#1c2533;color:#fff;padding:10px 14px;border-radius:8px;box-shadow:0 6px 20px rgba(0,0,0,.2);font-size:13px}
+.toast.err{background:var(--err)} .toast.ok{background:var(--ok)}
+.help{font-size:13px;color:#3b4557}
+.help summary{cursor:pointer;color:var(--brand-2);font-weight:600}
+.help ol,.help ul{padding-left:20px;margin:6px 0}
+.wb-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.radio{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;margin-top:10px}
+.radio label{display:flex;gap:6px;align-items:center}
+.warnbox{background:var(--warn-soft);border:1px solid #f3d9a6;color:#7a4b00;border-radius:8px;padding:8px 12px;font-size:13px;margin-bottom:10px}
+.spin{display:inline-block;width:12px;height:12px;border:2px solid #cfd6e0;border-top-color:var(--brand-2);border-radius:50%;animation:sp .8s linear infinite;vertical-align:-2px}
+@keyframes sp{to{transform:rotate(360deg)}}
+@media (max-width:640px){.rule-params,.rule-desc{padding-left:0} main{padding:12px}}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Feature Layer Validator</h1>
+    <div class="sub">Data quality checks for ArcGIS Online &amp; ArcGIS Enterprise feature layers</div>
+  </div>
+  <div class="who" id="whoBox"></div>
+</header>
+
+<main>
+  <!-- 1. CONNECT -->
+  <section class="card" id="secConnect">
+    <h2><span class="n">1</span>Sign in</h2>
+    <div class="row" style="margin-bottom:12px">
+      <label class="f grow">Portal URL
+        <input type="url" id="portalUrl" placeholder="https://www.arcgis.com  or  https://yourserver/portal">
+      </label>
+    </div>
+    <div class="tabs" id="authTabs">
+      <button data-tab="oauth" class="on">ArcGIS sign-in (OAuth)</button>
+      <button data-tab="pwd">Username &amp; password</button>
+      <button data-tab="tok">Paste a token</button>
+    </div>
+    <div data-pane="oauth">
+      <div class="row">
+        <label class="f grow">OAuth Client ID
+          <input type="text" id="clientId" placeholder="e.g. AbCdEf1234567890">
+        </label>
+        <button class="primary" id="btnOAuth">Sign in with ArcGIS</button>
+      </div>
+      <p class="note">Use this for organisational / SSO logins (no ArcGIS password). The page's address must be listed as a redirect URL on the Client ID.</p>
+    </div>
+    <div data-pane="pwd" class="hidden">
+      <div class="row">
+        <label class="f grow">Username <input type="text" id="uName" autocomplete="username"></label>
+        <label class="f grow">Password <input type="password" id="uPass" autocomplete="current-password"></label>
+        <button class="primary" id="btnPwd">Sign in</button>
+      </div>
+      <p class="note">Built-in ArcGIS accounts only. The password goes straight to your portal and is not stored.</p>
+    </div>
+    <div data-pane="tok" class="hidden">
+      <div class="row">
+        <label class="f grow">Token <input type="text" id="tokIn" placeholder="Paste a valid token"></label>
+        <button class="primary" id="btnTok">Use token</button>
+      </div>
+    </div>
+    <div class="row" style="margin-top:12px;justify-content:space-between">
+      <span class="status" id="authStatus"><span class="dot"></span>Not signed in – public layers only</span>
+    </div>
+    <details class="help" style="margin-top:12px">
+      <summary>How to get an OAuth Client ID (one-time set-up)</summary>
+      <ol>
+        <li>In ArcGIS Online / Portal: <b>Content → New item → Developer credentials → OAuth 2.0 credentials</b> (older portals: add an <i>Application</i> item and register it).</li>
+        <li>Add the full address of this page as a <b>Redirect URL</b>, e.g. <code>https://yourname.github.io/validator/</code>.</li>
+        <li>Copy the <b>Client ID</b> into the box above (or put it in <code>APP_CONFIG.clientId</code> at the top of the script so users never see the box).</li>
+      </ol>
+    </details>
+  </section>
+
+  <!-- 2. LAYER -->
+  <section class="card" id="secLayer">
+    <h2><span class="n">2</span>Choose the feature layer</h2>
+    <div class="row">
+      <label class="f grow">Feature layer or service URL
+        <input type="url" id="layerUrl" placeholder="https://services.arcgis.com/.../FeatureServer/0">
+      </label>
+      <button class="primary" id="btnLoad">Load layer</button>
+    </div>
+    <div class="row hidden" id="pickWrap" style="margin-top:10px">
+      <label class="f grow">This service has several layers – pick one
+        <select id="layerPick"></select>
+      </label>
+    </div>
+    <div id="layerInfo"></div>
+  </section>
+
+  <!-- 3. RULES -->
+  <section class="card hidden" id="secRules">
+    <h2><span class="n">3</span>Validation rules</h2>
+    <div class="toolbar">
+      <select id="addType"></select>
+      <button class="primary" id="btnAdd">+ Add rule</button>
+      <button id="btnSuggest" title="Create rules from the layer schema (required fields, choice lists, range domains, dates, location)">✦ Suggest rules from schema</button>
+      <span class="sp"></span>
+      <button id="btnExportRules">Export rule set</button>
+      <button id="btnImportRules">Import rule set</button>
+      <input type="file" id="fileRules" accept=".json,application/json" class="hidden">
+      <button class="danger" id="btnClearRules">Clear</button>
+    </div>
+    <div id="rulesList"></div>
+    <p class="note" style="margin-top:10px">Rules are saved automatically in this browser for this layer. Export the rule set to share it with colleagues or keep a copy.</p>
+  </section>
+
+  <!-- 4. RUN -->
+  <section class="card hidden" id="secRun">
+    <h2><span class="n">4</span>Run the checks</h2>
+    <div class="row">
+      <label class="f grow">Records to check (SQL where clause)
+        <input type="text" id="whereClause" value="1=1" placeholder="1=1">
+      </label>
+      <button class="primary" id="btnRun">▶ Run validation</button>
+    </div>
+    <p class="note">Examples: <code>1=1</code> (all) · <code>CreationDate &gt;= CURRENT_TIMESTAMP - 7</code> (last 7 days) · <code>validation_status IS NULL</code> (not yet checked)</p>
+    <div id="runProgress" class="hidden">
+      <div class="progress"><i id="progBar"></i></div>
+      <div class="note" id="progText" style="margin-top:6px"></div>
+    </div>
+    <div id="results"></div>
+  </section>
+
+  <!-- 5. WRITE BACK -->
+  <section class="card hidden" id="secWrite">
+    <h2><span class="n">5</span>Write the result back to the layer <span class="badge grey">optional</span></h2>
+    <div id="writeBody"></div>
+  </section>
+</main>
+
+<div id="toasts"></div>
+
+<script>
+'use strict';
+/* ============================================================
+   CONFIGURATION – edit these two values before publishing
+   ============================================================ */
+const APP_CONFIG = {
+  portalUrl: 'https://www.arcgis.com',   // or https://yourserver/portal for ArcGIS Enterprise
+  clientId:  ''                          // OAuth Client ID (optional – users can also type it)
+};
+
+/* ============================================================
+   Small helpers
+   ============================================================ */
+const $  = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const store = {
+  _s(area){ return area === 'session' ? window.sessionStorage : window.localStorage; },
+  get(k, area){ try { const v = this._s(area).getItem(k); return v ? JSON.parse(v) : null; } catch(e){ return null; } },
+  set(k, v, area){ try { this._s(area).setItem(k, JSON.stringify(v)); } catch(e){} },
+  del(k, area){ try { this._s(area).removeItem(k); } catch(e){} }
+};
+function toast(msg, kind = '', ms = 5000){
+  const d = document.createElement('div');
+  d.className = 'toast ' + kind; d.textContent = msg;
+  $('#toasts').appendChild(d);
+  setTimeout(() => d.remove(), kind === 'err' ? Math.max(ms, 8000) : ms);
+}
+function modal(title, html, buttons = [{label:'Close', value:null}]){
+  return new Promise(resolve => {
+    const bd = document.createElement('div');
+    bd.className = 'backdrop';
+    bd.innerHTML = `<div class="modal" role="dialog"><header><h1>${esc(title)}</h1></header>
+      <div class="body">${html}</div><footer></footer></div>`;
+    const ft = $('footer', bd);
+    buttons.forEach(b => {
+      const btn = document.createElement('button');
+      btn.textContent = b.label; if (b.cls) btn.className = b.cls;
+      btn.onclick = () => { bd.remove(); resolve(b.value); };
+      ft.appendChild(btn);
+    });
+    bd.addEventListener('click', e => { if (e.target === bd){ bd.remove(); resolve(null); } });
+    document.body.appendChild(bd);
+  });
+}
+function download(name, blob){
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+}
+const pad = n => String(n).padStart(2, '0');
+function stamp(d = new Date()){ return `${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}`; }
+function fmtDate(ms){ const d = new Date(ms); if (isNaN(d)) return String(ms); return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`; }
+function uid(){ return 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+
+/* ============================================================
+   State
+   ============================================================ */
+const S = {
+  portal: '', token: '', expires: 0, user: '',
+  layerUrl: '', meta: null, fields: [], fmap: {}, oidField: '', gidField: '',
+  rels: [], rules: [], run: null,
+  page: 0, filter: {sev:'', rule:'', q:''}
+};
+
+/* ============================================================
+   ArcGIS REST
+   ============================================================ */
+async function rest(url, params = {}, method = 'POST', noToken = false){
+  if (!noToken && S.token && S.expires && Date.now() > S.expires){
+    signOut(true);
+    throw new Error('Your sign-in has expired – please sign in again.');
+  }
+  const body = new URLSearchParams({ f: 'json' });
+  for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== null) body.set(k, String(v));
+  if (!noToken && S.token) body.set('token', S.token);
+  let res;
+  try {
+    res = method === 'GET'
+      ? await fetch(url + '?' + body.toString())
+      : await fetch(url, { method: 'POST', body });
+  } catch(e){
+    throw new Error('Could not reach ' + url.split('/').slice(0,3).join('/') + ' (network or CORS error).');
+  }
+  if (!res.ok) throw new Error(`HTTP ${res.status} from the server.`);
+  const j = await res.json();
+  if (j.error){
+    const det = (j.error.details || []).filter(Boolean).join('; ');
+    let msg = (j.error.message || 'Server error') + (det ? ' – ' + det : '');
+    if ([498, 499, 403].includes(j.error.code)) msg += ' (check that you are signed in with an account that can see this layer)';
+    const e = new Error(msg); e.code = j.error.code; throw e;
+  }
+  return j;
+}
+
+async function fetchAll(layerUrl, {where = '1=1', outFields = '*', geometry = true, chunk = 500, onProgress} = {}){
+  const ids = await rest(layerUrl + '/query', { where, returnIdsOnly: true });
+  const list = (ids.objectIds || []).slice().sort((a, b) => a - b);
+  const out = [];
+  for (let i = 0; i < list.length; i += chunk){
+    const part = list.slice(i, i + chunk);
+    const r = await rest(layerUrl + '/query', {
+      objectIds: part.join(','), outFields, returnGeometry: geometry, outSR: geometry ? 4326 : undefined
+    });
+    out.push(...(r.features || []));
+    if (onProgress) onProgress(out.length, list.length);
+  }
+  return out;
+}
+
+/* ============================================================
+   Authentication
+   ============================================================ */
+function portalBase(){
+  let p = ($('#portalUrl').value || '').trim().replace(/\/+$/, '');
+  if (!p) p = 'https://www.arcgis.com';
+  if (!/^https?:\/\//i.test(p)) p = 'https://' + p;
+  p = p.replace(/\/sharing(\/rest)?$/i, '').replace(/\/home$/i, '');
+  return p;
+}
+function saveCfg(){ store.set('flv_cfg', { portal: $('#portalUrl').value.trim(), clientId: $('#clientId').value.trim() }); }
+
+function setSession(token, expires, user){
+  S.token = token; S.expires = Number(expires) || (Date.now() + 2 * 3600e3);
+  S.user = user || ''; S.portal = portalBase();
+  store.set('flv_session', { token, expires: S.expires, user: S.user, portal: S.portal }, 'session');
+  renderAuth();
+}
+async function fetchSelf(){
+  try {
+    const j = await rest(S.portal + '/sharing/rest/community/self', {}, 'GET');
+    if (j.username){ S.user = j.username; store.set('flv_session', { token: S.token, expires: S.expires, user: S.user, portal: S.portal }, 'session'); }
+  } catch(e){}
+  renderAuth();
+}
+function signOut(silent){
+  S.token = ''; S.expires = 0; S.user = '';
+  store.del('flv_session', 'session');
+  renderAuth();
+  if (!silent) toast('Signed out');
+}
+function renderAuth(){
+  const st = $('#authStatus'), who = $('#whoBox');
+  if (S.token){
+    const exp = S.expires ? ' · expires ' + fmtDate(S.expires).slice(11) : '';
+    st.innerHTML = `<span class="dot ok"></span>Signed in${S.user ? ' as <b>' + esc(S.user) + '</b>' : ''} on ${esc(S.portal)}${esc(exp)}`;
+    who.innerHTML = `<span class="pill">${esc(S.user || 'Signed in')}</span><button class="ghost" style="color:#fff" id="btnOut">Sign out</button>`;
+    $('#btnOut').onclick = () => signOut();
+  } else {
+    st.innerHTML = '<span class="dot"></span>Not signed in – public layers only';
+    who.innerHTML = '';
+  }
+}
+function oauthSignIn(){
+  const cid = $('#clientId').value.trim();
+  if (!cid) return toast('Enter your OAuth Client ID first (see “How to get an OAuth Client ID”).', 'err');
+  saveCfg();
+  store.set('flv_oauth_portal', portalBase(), 'session');
+  const redirect = location.origin + location.pathname;
+  location.href = portalBase() + '/sharing/rest/oauth2/authorize?' + new URLSearchParams({
+    client_id: cid, response_type: 'token', expiration: '240', redirect_uri: redirect
+  });
+}
+function handleOAuthReturn(){
+  const h = location.hash.slice(1);
+  if (!h || !/access_token=|error=/.test(h)) return false;
+  const q = new URLSearchParams(h);
+  history.replaceState(null, '', location.pathname + location.search);
+  const p = store.get('flv_oauth_portal', 'session'); if (p) $('#portalUrl').value = p;
+  if (q.get('error')){ toast('Sign-in failed: ' + (q.get('error_description') || q.get('error')), 'err'); return true; }
+  setSession(q.get('access_token'), Date.now() + Number(q.get('expires_in') || 7200) * 1000, q.get('username') || '');
+  fetchSelf();
+  toast('Signed in', 'ok');
+  return true;
+}
+async function passwordSignIn(){
+  const u = $('#uName').value.trim(), p = $('#uPass').value;
+  if (!u || !p) return toast('Enter username and password', 'err');
+  saveCfg();
+  const btn = $('#btnPwd'); btn.disabled = true;
+  try {
+    const ref = (location.origin && location.origin !== 'null') ? location.origin : 'https://localhost';
+    const j = await rest(portalBase() + '/sharing/rest/generateToken',
+      { username: u, password: p, referer: ref, client: 'referer', expiration: 240 }, 'POST', true);
+    $('#uPass').value = '';
+    setSession(j.token, j.expires, u);
+    toast('Signed in', 'ok');
+  } catch(e){ toast(e.message, 'err'); }
+  finally { btn.disabled = false; }
+}
+function tokenSignIn(){
+  const t = $('#tokIn').value.trim();
+  if (!t) return toast('Paste a token first', 'err');
+  saveCfg();
+  setSession(t, Date.now() + 2 * 3600e3, '');
+  $('#tokIn').value = '';
+  fetchSelf();
+}
+
+/* ============================================================
+   Field utilities
+   ============================================================ */
+const NUM_T  = new Set(['esriFieldTypeInteger','esriFieldTypeSmallInteger','esriFieldTypeDouble','esriFieldTypeSingle','esriFieldTypeOID','esriFieldTypeBigInteger']);
+const DATE_T = new Set(['esriFieldTypeDate','esriFieldTypeDateOnly','esriFieldTypeTimestampOffset']);
+const kindOf = f => !f ? 'str' : NUM_T.has(f.type) ? 'num' : DATE_T.has(f.type) ? 'date' : 'str';
+const isEmpty = v => v === null || v === undefined || (typeof v === 'string' && v.trim() === '');
+function toMs(v){
+  if (typeof v === 'number') return v;
+  if (typeof v === 'string'){ const t = Date.parse(v); return isNaN(t) ? null : t; }
+  return null;
+}
+function lbl(name, fmap = S.fmap){
+  const f = fmap[name];
+  return f && f.alias && f.alias !== f.name ? `${f.alias}` : name;
+}
+function domainName(f, v){
+  if (!f || !f.domain || f.domain.type !== 'codedValue') return null;
+  const cv = f.domain.codedValues.find(c => String(c.code) === String(v));
+  return cv ? cv.name : null;
+}
+function fmtv(name, v, fmap = S.fmap){
+  if (isEmpty(v)) return '(empty)';
+  const f = fmap[name];
+  const dn = domainName(f, v); if (dn != null) return dn;
+  if (f && f.type === 'esriFieldTypeDate' && typeof v === 'number') return fmtDate(v);
+  return String(v);
+}
+function systemFields(meta){
+  const s = new Set();
+  if (!meta) return s;
+  (meta.fields || []).forEach(f => {
+    if (['esriFieldTypeOID','esriFieldTypeGlobalID','esriFieldTypeGeometry'].includes(f.type)) s.add(f.name);
+    if (/^shape(__|_|\.st)(area|length)/i.test(f.name) || /^shape\.st/i.test(f.name)) s.add(f.name);
+  });
+  const e = meta.editFieldsInfo || {};
+  ['creationDateField','creatorField','editDateField','editorField'].forEach(k => e[k] && s.add(e[k]));
+  if (meta.objectIdField) s.add(meta.objectIdField);
+  if (meta.globalIdField) s.add(meta.globalIdField);
+  return s;
+}
+const normKey = v => isEmpty(v) ? null : String(v).trim().toUpperCase().replace(/[{}]/g, '');
+
+/* --- comparison engine --- */
+const OPS = {
+  eq:'equal to', ne:'not equal to', gt:'greater than', ge:'at least', lt:'less than', le:'at most',
+  between:'between', in:'one of', nin:'not one of', empty:'empty', notempty:'not empty'
+};
+const OPS_SHORT = { eq:'=', ne:'≠', gt:'>', ge:'≥', lt:'<', le:'≤', between:'between', in:'is one of', nin:'is not one of', empty:'is empty', notempty:'is not empty' };
+const NO_VALUE_OPS = new Set(['empty', 'notempty']);
+function parseDateLit(raw){
+  const s = String(raw).trim().toLowerCase();
+  if (s === 'today' || s === 'now') return Date.now();
+  const m = s.match(/^(today|now)\s*([+-])\s*(\d+)$/);
+  if (m){ const d = Number(m[3]) * 864e5; return m[2] === '+' ? Date.now() + d : Date.now() - d; }
+  const t = Date.parse(raw);
+  return isNaN(t) ? null : t;
+}
+function normVal(v, kind){
+  if (kind === 'num'){ const n = Number(v); return isNaN(n) ? null : n; }
+  if (kind === 'date') return toMs(v);
+  return String(v).trim().toLowerCase();
+}
+function operand(raw, attrs, fmap, kind){
+  const s = String(raw ?? '').trim();
+  const ref = s.match(/^\{(.+)\}$/);
+  if (ref){
+    const fn = ref[1].trim();
+    if (!(fn in fmap)) return { bad: true };
+    const v = attrs[fn];
+    if (isEmpty(v)) return { empty: true };
+    const k2 = kindOf(fmap[fn]);
+    return { v: normVal(v, kind === 'str' ? 'str' : (k2 === 'date' ? 'date' : kind)) };
+  }
+  if (s === '') return { bad: true };
+  if (kind === 'num'){ const n = Number(s); return isNaN(n) ? { bad: true } : { v: n }; }
+  if (kind === 'date'){ const t = parseDateLit(s); return t == null ? { bad: true } : { v: t }; }
+  return { v: s.toLowerCase() };
+}
+const splitList  = raw => String(raw ?? '').split(/[,;|\n]/).map(x => x.trim()).filter(Boolean);
+const splitRange = raw => String(raw ?? '').split(/\s*(?:,|\.\.|–|\bto\b)\s*/i).map(x => x.trim()).filter(Boolean);
+/** returns true (passes), false (fails) or null (cannot evaluate – e.g. value empty) */
+function test(attrs, field, op, raw, fmap){
+  const f = fmap[field], v = attrs[field];
+  if (op === 'empty') return isEmpty(v);
+  if (op === 'notempty') return !isEmpty(v);
+  if (isEmpty(v)) return null;
+  const kind = kindOf(f);
+  const a = normVal(v, kind);
+  if (a === null) return null;
+  const vals = [a];
+  if (kind === 'str' || f?.domain?.type === 'codedValue'){
+    const dn = domainName(f, v); if (dn != null) vals.push(String(dn).trim().toLowerCase());
+    if (kind !== 'str') vals.push(String(v).trim().toLowerCase());
+  }
+  const eq = (x, y) => (typeof x === 'number' && typeof y === 'number') ? Math.abs(x - y) < 1e-9 : x === y;
+  if (op === 'in' || op === 'nin'){
+    const list = splitList(raw).map(x => operand(x, attrs, fmap, kind)).filter(o => !o.bad && !o.empty).map(o => o.v);
+    const listS = splitList(raw).map(x => x.toLowerCase());
+    const hit = vals.some(x => list.some(y => eq(x, y)) || listS.includes(String(x)));
+    return op === 'in' ? hit : !hit;
+  }
+  if (op === 'between'){
+    const [lo, hi] = splitRange(raw);
+    const L = operand(lo, attrs, fmap, kind), H = operand(hi, attrs, fmap, kind);
+    if (L.bad || H.bad || L.empty || H.empty) return null;
+    return a >= L.v && a <= H.v;
+  }
+  const b = operand(raw, attrs, fmap, kind);
+  if (b.bad || b.empty) return null;
+  switch (op){
+    case 'eq': return vals.some(x => eq(x, b.v));
+    case 'ne': return vals.every(x => !eq(x, b.v));
+    case 'gt': return a >  b.v;
+    case 'ge': return a >= b.v;
+    case 'lt': return a <  b.v;
+    case 'le': return a <= b.v;
+  }
+  return null;
+}
+const showRaw = (op, raw) => NO_VALUE_OPS.has(op) ? '' : ' ' + (op === 'between' ? splitRange(raw).join(' and ') : String(raw ?? ''));
+
+/* --- geometry --- */
+function featPoint(g){
+  if (!g) return null;
+  if (typeof g.x === 'number' && typeof g.y === 'number' && isFinite(g.x) && isFinite(g.y)) return [g.x, g.y];
+  const parts = g.points ? [g.points] : (g.paths || g.rings);
+  if (parts && parts.length && parts[0].length){
+    const r = parts[0]; let sx = 0, sy = 0;
+    for (const p of r){ sx += p[0]; sy += p[1]; }
+    return [sx / r.length, sy / r.length];
+  }
+  return null;
+}
+const nullIsland = p => p && Math.abs(p[0]) < 1e-6 && Math.abs(p[1]) < 1e-6;
+function distM(a, b){
+  const R = 6371008.8, toR = Math.PI / 180;
+  const dLat = (b[1] - a[1]) * toR, dLon = (b[0] - a[0]) * toR;
+  const h = Math.sin(dLat/2) ** 2 + Math.cos(a[1]*toR) * Math.cos(b[1]*toR) * Math.sin(dLon/2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+function pointInRings(pt, rings){
+  const [x, y] = pt; let inside = false;
+  for (const ring of rings){
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++){
+      const xi = ring[i][0], yi = ring[i][1], xj = ring[j][0], yj = ring[j][1];
+      if (((yi > y) !== (yj > y)) && (x < (xj - xi) * (y - yi) / (yj - yi) + xi)) inside = !inside;
+    }
+  }
+  return inside;
+}
+function ringsBBox(rings){
+  let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity;
+  for (const r of rings) for (const p of r){ if (p[0] < a) a = p[0]; if (p[1] < b) b = p[1]; if (p[0] > c) c = p[0]; if (p[1] > d) d = p[1]; }
+  return [a, b, c, d];
+}
+
+/* ============================================================
+   RULE TYPES
+   Param kinds: field, fields, op, text, num, check, rel, relField
+   per(rule, attrs, ctx, feature) -> [{field,msg}]   (record rules)
+   all(rule, ctx)               -> [{oid,field,msg,table?}] (dataset rules)
+   ============================================================ */
+const VALUE_HINT = 'Number, text, date (2026-01-31, today, today-30), list a,b,c, range 1,100 – or another field as {field_name}';
+const relOf = r => S.rels.find(x => x.id === String(r.p.rel));
+const RULES = {
+  required: {
+    g: 'Field rules', l: 'Required – must not be empty',
+    d: 'Flags records where any of the selected fields is empty.',
+    params: [{ k:'fields', t:'fields', l:'Fields' }],
+    per: (r, a) => (r.p.fields || []).filter(f => isEmpty(a[f])).map(f => ({ field: f, msg: `${lbl(f)} is empty` }))
+  },
+  compare: {
+    g: 'Field rules', l: 'Value check – compare, range or list',
+    d: 'Checks a field against a value, a range, a list, or another field. Empty values are skipped (use “Required” for those).',
+    params: [{ k:'field', t:'field', l:'Field' }, { k:'op', t:'op', l:'Must be', d:'ge' }, { k:'value', t:'text', l:'Value', of:'op', h: VALUE_HINT, wide:true }],
+    per: (r, a) => test(a, r.p.field, r.p.op, r.p.value, S.fmap) === false
+      ? [{ field: r.p.field, msg: `${lbl(r.p.field)} is ${fmtv(r.p.field, a[r.p.field])} – must be ${OPS[r.p.op]}${showRaw(r.p.op, r.p.value)}` }] : []
+  },
+  domain: {
+    g: 'Field rules', l: 'Value must be in the choice list (domain)',
+    d: 'Flags values that are not in the field’s coded-value domain (e.g. typos or values pasted from Excel).',
+    params: [{ k:'fields', t:'fields', l:'Fields with choice lists', filter: f => f.domain && f.domain.type === 'codedValue' }],
+    per: (r, a) => {
+      const out = [];
+      for (const fn of (r.p.fields || [])){
+        const f = S.fmap[fn], v = a[fn];
+        if (!f || isEmpty(v) || !f.domain || f.domain.type !== 'codedValue') continue;
+        if (!f.domain.codedValues.some(c => String(c.code) === String(v))) out.push({ field: fn, msg: `${lbl(fn)} has “${v}”, which is not in its choice list` });
+      }
+      return out;
+    }
+  },
+  pattern: {
+    g: 'Field rules', l: 'Text format (pattern)',
+    d: 'Checks text against a regular expression, e.g. phone ^\\+?\\d{8,15}$ · code ^[A-Z]{3}-\\d{4}$ · email ^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$',
+    params: [{ k:'field', t:'field', l:'Field' }, { k:'pattern', t:'text', l:'Pattern (regex)', wide:true, h:'Example: ^\\+?\\d{8,15}$' }, { k:'icase', t:'check', l:'Ignore case' }],
+    prep: r => { r._re = new RegExp(r.p.pattern, r.p.icase ? 'i' : ''); },
+    per: (r, a) => {
+      const v = a[r.p.field];
+      return !isEmpty(v) && !r._re.test(String(v).trim()) ? [{ field: r.p.field, msg: `${lbl(r.p.field)} “${v}” is not in the expected format` }] : [];
+    }
+  },
+  future: {
+    g: 'Field rules', l: 'Date must not be in the future',
+    d: 'Flags dates later than the moment the check runs (common date-entry mistake).',
+    params: [{ k:'fields', t:'fields', l:'Date fields', filter: f => DATE_T.has(f.type) }],
+    per: (r, a) => (r.p.fields || []).filter(f => { const t = toMs(a[f]); return t != null && t > Date.now() + 60000; })
+      .map(f => ({ field: f, msg: `${lbl(f)} is in the future (${fmtv(f, a[f])})` }))
+  },
+  sum: {
+    g: 'Cross-field logic', l: 'Parts must add up to a total',
+    d: 'e.g. Boys + Girls + Men + Women = Total beneficiaries.',
+    params: [{ k:'parts', t:'fields', l:'Parts', filter: f => NUM_T.has(f.type) }, { k:'total', t:'field', l:'Total field', filter: f => NUM_T.has(f.type) }, { k:'tol', t:'num', l:'Allowed difference', d:0 }, { k:'zero', t:'check', l:'Count empty parts as 0', d:true }],
+    per: (r, a) => {
+      const t = a[r.p.total]; if (isEmpty(t)) return [];
+      let s = 0;
+      for (const p of (r.p.parts || [])){ const v = a[p]; if (isEmpty(v)){ if (r.p.zero === false) return []; continue; } s += Number(v) || 0; }
+      return Math.abs(s - Number(t)) > (Number(r.p.tol) || 0)
+        ? [{ field: r.p.total, msg: `${(r.p.parts || []).map(p => lbl(p)).join(' + ')} = ${+s.toFixed(6)}, but ${lbl(r.p.total)} = ${t}` }] : [];
+    }
+  },
+  conditional: {
+    g: 'Cross-field logic', l: 'If … then … (conditional rule)',
+    d: 'e.g. IF Activity = EORE session THEN Number of participants must be greater than 0. An empty “then” field fails unless the check is “is empty”.',
+    params: [{ k:'ifField', t:'field', l:'If field' }, { k:'ifOp', t:'op', l:'is', d:'eq' }, { k:'ifValue', t:'text', l:'Value', of:'ifOp', h:'Value, list or {field}' },
+             { k:'thenField', t:'field', l:'Then field' }, { k:'thenOp', t:'op', l:'must be', d:'notempty' }, { k:'thenValue', t:'text', l:'Value', of:'thenOp', h:'Value, list or {field}' }],
+    per: (r, a) => {
+      if (test(a, r.p.ifField, r.p.ifOp, r.p.ifValue, S.fmap) !== true) return [];
+      const t2 = test(a, r.p.thenField, r.p.thenOp, r.p.thenValue, S.fmap);
+      if (t2 === true) return [];
+      if (t2 === null && !isEmpty(a[r.p.thenField])) return [];
+      return [{ field: r.p.thenField, msg: `Because ${lbl(r.p.ifField)} is ${fmtv(r.p.ifField, a[r.p.ifField])}, ${lbl(r.p.thenField)} must be ${OPS[r.p.thenOp]}${showRaw(r.p.thenOp, r.p.thenValue)} (found ${fmtv(r.p.thenField, a[r.p.thenField])})` }];
+    }
+  },
+  dupAttr: {
+    g: 'Duplicates & location', l: 'Duplicate records (same values)',
+    d: 'Flags records that share the same values in all selected fields, e.g. Date + Village + Facilitator.',
+    params: [{ k:'fields', t:'fields', l:'Fields that together must be unique' }, { k:'skipEmpty', t:'check', l:'Ignore records with an empty value', d:true }],
+    all: (r, ctx) => {
+      const fs = r.p.fields || [], groups = new Map();
+      for (const f of ctx.features){
+        const a = f.attributes, vals = fs.map(k => a[k]);
+        if (r.p.skipEmpty !== false && vals.some(isEmpty)) continue;
+        const key = vals.map(v => isEmpty(v) ? '' : String(v).trim().toLowerCase()).join('\u0001');
+        if (!groups.has(key)) groups.set(key, []);
+        groups.get(key).push(a[S.oidField]);
+      }
+      const out = [];
+      for (const ids of groups.values()) if (ids.length > 1) for (const id of ids){
+        const o = ids.filter(x => x !== id);
+        out.push({ oid: id, field: fs[0], msg: `Duplicate: same ${fs.map(x => lbl(x)).join(', ')} as OBJECTID ${o.slice(0, 6).join(', ')}${o.length > 6 ? ` (+${o.length - 6} more)` : ''}` });
+      }
+      return out;
+    }
+  },
+  dupNear: {
+    g: 'Duplicates & location', l: 'Nearby duplicates (within a distance)',
+    d: 'Flags records located within the given distance of each other – optionally only when some fields also match.',
+    params: [{ k:'meters', t:'num', l:'Distance (metres)', d:10 }, { k:'fields', t:'fields', l:'…and same values in (optional)', opt:true }],
+    geom: true,
+    all: (r, ctx) => {
+      const m = Math.max(Number(r.p.meters) || 10, 0.01), fs = r.p.fields || [];
+      const pts = [];
+      for (const f of ctx.features){
+        const p = featPoint(f.geometry); if (!p || nullIsland(p)) continue;
+        pts.push({ oid: f.attributes[S.oidField], p, key: fs.map(k => normKey(f.attributes[k]) ?? '').join('\u0001') });
+      }
+      if (!pts.length) return [];
+      const latMean = pts.reduce((s, x) => s + x.p[1], 0) / pts.length;
+      const cLat = m / 111320, cLon = m / (111320 * Math.max(Math.cos(latMean * Math.PI / 180), 0.01));
+      const grid = new Map(), cell = p => [Math.floor(p[0] / cLon), Math.floor(p[1] / cLat)];
+      for (const x of pts){ const [i, j] = cell(x.p); const k = i + ':' + j; if (!grid.has(k)) grid.set(k, []); grid.get(k).push(x); }
+      const near = new Map();
+      for (const x of pts){
+        const [i, j] = cell(x.p);
+        for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++){
+          for (const y of (grid.get((i + di) + ':' + (j + dj)) || [])){
+            if (y.oid <= x.oid || y.key !== x.key) continue;
+            if (distM(x.p, y.p) <= m){
+              if (!near.has(x.oid)) near.set(x.oid, []); if (!near.has(y.oid)) near.set(y.oid, []);
+              near.get(x.oid).push(y.oid); near.get(y.oid).push(x.oid);
+            }
+          }
+        }
+      }
+      return [...near].map(([oid, o]) => ({ oid, field: '', msg: `Within ${m} m of OBJECTID ${o.slice(0, 6).join(', ')}${o.length > 6 ? ` (+${o.length - 6} more)` : ''}${fs.length ? ' with the same ' + fs.map(x => lbl(x)).join(', ') : ''}` }));
+    }
+  },
+  geomMissing: {
+    g: 'Duplicates & location', l: 'Location must be captured',
+    d: 'Flags records with no geometry, or with a point at 0,0 (GPS not captured).',
+    params: [], geom: true,
+    per: (r, a, ctx, f) => {
+      const p = featPoint(f.geometry);
+      if (!p) return [{ field: '', msg: 'No location (geometry is missing)' }];
+      if (nullIsland(p)) return [{ field: '', msg: 'Location is at 0,0 – GPS probably not captured' }];
+      return [];
+    }
+  },
+  bbox: {
+    g: 'Duplicates & location', l: 'Location inside a box (lat/long limits)',
+    d: 'Quick country/area check. Example for Lebanon: longitude 35.1 – 36.65, latitude 33.05 – 34.7.',
+    params: [{ k:'xmin', t:'num', l:'Min longitude' }, { k:'xmax', t:'num', l:'Max longitude' }, { k:'ymin', t:'num', l:'Min latitude' }, { k:'ymax', t:'num', l:'Max latitude' }],
+    geom: true,
+    per: (r, a, ctx, f) => {
+      const p = featPoint(f.geometry); if (!p || nullIsland(p)) return [];
+      const { xmin, xmax, ymin, ymax } = r.p;
+      return (p[0] < +xmin || p[0] > +xmax || p[1] < +ymin || p[1] > +ymax)
+        ? [{ field: '', msg: `Location (${p[1].toFixed(5)}, ${p[0].toFixed(5)}) is outside the allowed area` }] : [];
+    }
+  },
+  boundary: {
+    g: 'Duplicates & location', l: 'Location inside a boundary layer (+ admin name match)',
+    d: 'Checks each record falls inside a polygon from another layer (e.g. governorates). Optionally also checks the record’s admin field matches the polygon it falls in.',
+    params: [{ k:'url', t:'text', l:'Boundary polygon layer URL', wide:true, h:'…/FeatureServer/0 (must be a polygon layer you can access)' },
+             { k:'where', t:'text', l:'Boundary filter (optional)', opt:true, h:'e.g. ADM0_EN = \'Lebanon\'' },
+             { k:'field', t:'field', l:'Record field to compare (optional)', opt:true },
+             { k:'bfield', t:'text', l:'Boundary field to compare (optional)', opt:true, h:'Field name in the boundary layer, e.g. ADM1_EN' }],
+    geom: true,
+    load: async (r, ctx) => {
+      const url = String(r.p.url).trim().split('?')[0].replace(/\/+$/, '');
+      const feats = await fetchAll(url, { where: r.p.where || '1=1', outFields: r.p.bfield || '*', geometry: true, chunk: 200 });
+      r._polys = feats.filter(f => f.geometry && f.geometry.rings).map(f => ({ a: f.attributes, rings: f.geometry.rings, bb: ringsBBox(f.geometry.rings) }));
+      if (!r._polys.length) throw new Error(`Boundary layer for rule “${ruleName(r)}” returned no polygons.`);
+    },
+    per: (r, a, ctx, f) => {
+      const p = featPoint(f.geometry); if (!p || nullIsland(p)) return [];
+      const hit = r._polys.find(pg => p[0] >= pg.bb[0] && p[0] <= pg.bb[2] && p[1] >= pg.bb[1] && p[1] <= pg.bb[3] && pointInRings(p, pg.rings));
+      if (!hit) return [{ field: '', msg: `Location (${p[1].toFixed(5)}, ${p[0].toFixed(5)}) is outside all boundary polygons` }];
+      if (r.p.field && r.p.bfield){
+        const v = a[r.p.field]; if (isEmpty(v)) return [];
+        const bkey = Object.keys(hit.a).find(k => k.toLowerCase() === String(r.p.bfield).trim().toLowerCase());
+        const bv = bkey ? hit.a[bkey] : null;
+        const mine = [String(v).trim().toLowerCase(), String(domainName(S.fmap[r.p.field], v) ?? '').trim().toLowerCase()];
+        if (bv != null && !mine.includes(String(bv).trim().toLowerCase()))
+          return [{ field: r.p.field, msg: `${lbl(r.p.field)} is “${fmtv(r.p.field, v)}” but the location falls in “${bv}”` }];
+      }
+      return [];
+    }
+  },
+  relHas: {
+    g: 'Related records', l: 'Must have related (child) records',
+    d: 'e.g. every session must have at least one participant record in the repeat.',
+    params: [{ k:'rel', t:'rel', l:'Relationship' }, { k:'min', t:'num', l:'Minimum number', d:1 }],
+    rel: true,
+    per: (r, a, ctx) => {
+      const R = relOf(r), n = (ctx.rel[R.id].map.get(normKey(a[R.pk])) || []).length, min = Number(r.p.min) || 1;
+      return n < min ? [{ field: '', msg: `Has ${n} related record(s) in ${R.name}; at least ${min} required` }] : [];
+    }
+  },
+  relCount: {
+    g: 'Related records', l: 'Number of related records = a field',
+    d: 'e.g. “Number of participants” must equal the number of participant records.',
+    params: [{ k:'rel', t:'rel', l:'Relationship' }, { k:'field', t:'field', l:'Count field (this layer)', filter: f => NUM_T.has(f.type) }],
+    rel: true,
+    per: (r, a, ctx) => {
+      const R = relOf(r), t = a[r.p.field]; if (isEmpty(t)) return [];
+      const n = (ctx.rel[R.id].map.get(normKey(a[R.pk])) || []).length;
+      return n !== Number(t) ? [{ field: r.p.field, msg: `${lbl(r.p.field)} = ${t}, but there are ${n} related record(s) in ${R.name}` }] : [];
+    }
+  },
+  relSum: {
+    g: 'Related records', l: 'Sum of a related field = a field',
+    d: 'e.g. sum of “Children reached” across all child records must equal the session’s total.',
+    params: [{ k:'rel', t:'rel', l:'Relationship' }, { k:'relField', t:'relField', l:'Field in related records', filter: f => NUM_T.has(f.type) }, { k:'field', t:'field', l:'Total field (this layer)', filter: f => NUM_T.has(f.type) }, { k:'tol', t:'num', l:'Allowed difference', d:0 }],
+    rel: true,
+    per: (r, a, ctx) => {
+      const R = relOf(r), t = a[r.p.field]; if (isEmpty(t)) return [];
+      const kids = ctx.rel[R.id].map.get(normKey(a[R.pk])) || [];
+      const s = kids.reduce((acc, k) => acc + (Number(k.attributes[r.p.relField]) || 0), 0);
+      return Math.abs(s - Number(t)) > (Number(r.p.tol) || 0)
+        ? [{ field: r.p.field, msg: `${lbl(r.p.field)} = ${t}, but the sum of ${lbl(r.p.relField, R.fmap)} in ${R.name} is ${+s.toFixed(6)}` }] : [];
+    }
+  },
+  relCheck: {
+    g: 'Related records', l: 'Check a field in the related records',
+    d: 'Applies a value check to every child record; the parent is flagged and the failing child OBJECTIDs are listed. An empty value fails unless the check is “is empty”.',
+    params: [{ k:'rel', t:'rel', l:'Relationship' }, { k:'relField', t:'relField', l:'Field in related records' }, { k:'op', t:'op', l:'Must be', d:'notempty' }, { k:'value', t:'text', l:'Value', of:'op', h: VALUE_HINT }],
+    rel: true,
+    per: (r, a, ctx) => {
+      const R = relOf(r), kids = ctx.rel[R.id].map.get(normKey(a[R.pk])) || [];
+      const bad = kids.filter(k => { const t = test(k.attributes, r.p.relField, r.p.op, r.p.value, R.fmap); return t === false || (t === null && isEmpty(k.attributes[r.p.relField])); })
+                      .map(k => k.attributes[R.oidField]);
+      return bad.length ? [{ field: '', msg: `${bad.length} record(s) in ${R.name}: ${lbl(r.p.relField, R.fmap)} must be ${OPS[r.p.op]}${showRaw(r.p.op, r.p.value)} (OBJECTID ${bad.slice(0, 8).join(', ')}${bad.length > 8 ? '…' : ''})` }] : [];
+    }
+  },
+  orphans: {
+    g: 'Related records', l: 'Orphan related records (no parent)',
+    d: 'Finds child records whose parent no longer exists (e.g. parent deleted). Listed for review only – not written back.',
+    params: [{ k:'rel', t:'rel', l:'Relationship' }],
+    rel: true, parents: true,
+    all: (r, ctx) => {
+      const R = relOf(r), keys = ctx.parentKeys[R.id];
+      return ctx.rel[R.id].features.filter(k => { const fk = normKey(k.attributes[R.fk]); return fk === null || !keys.has(fk); })
+        .map(k => ({ table: R.name, oid: k.attributes[R.oidField], field: R.fk, msg: `No matching parent record (${R.fk} = ${fmtv(R.fk, k.attributes[R.fk], R.fmap)})` }));
+    }
+  }
+};
+const ruleName = r => (r.name && r.name.trim()) || RULES[r.type]?.l || r.type;
+
+/* ============================================================
+   Layer loading
+   ============================================================ */
+async function loadLayer(urlIn){
+  let url = String(urlIn || $('#layerUrl').value).trim().split('?')[0].replace(/\/+$/, '');
+  if (!url) return toast('Paste a feature layer URL first', 'err');
+  $('#layerUrl').value = url;
+  const btn = $('#btnLoad'); btn.disabled = true; btn.innerHTML = '<span class="spin"></span> Loading';
+  try {
+    if (/\/(FeatureServer|MapServer)$/i.test(url)){
+      const svc = await rest(url, {}, 'GET');
+      const items = [...(svc.layers || []).map(l => ({ ...l, kind: 'Layer' })), ...(svc.tables || []).map(t => ({ ...t, kind: 'Table' }))];
+      if (!items.length) throw new Error('No layers or tables found in this service.');
+      if (items.length === 1) return loadLayer(url + '/' + items[0].id);
+      const pick = $('#layerPick');
+      pick.innerHTML = '<option value="">Select…</option>' + items.map(i => `<option value="${esc(url + '/' + i.id)}">${esc(i.kind)} ${i.id}: ${esc(i.name)}</option>`).join('');
+      $('#pickWrap').classList.remove('hidden');
+      return;
+    }
+    if (!/\/(FeatureServer|MapServer)\/\d+$/i.test(url)) throw new Error('The URL should end with /FeatureServer/<number>, e.g. …/FeatureServer/0');
+    const meta = await rest(url, {}, 'GET');
+    if (!meta.fields) throw new Error('This URL did not return a layer definition.');
+    S.layerUrl = url; S.meta = meta; S.fields = meta.fields;
+    S.fmap = Object.fromEntries(meta.fields.map(f => [f.name, f]));
+    S.oidField = meta.objectIdField || (meta.fields.find(f => f.type === 'esriFieldTypeOID') || {}).name;
+    S.gidField = meta.globalIdField || (meta.fields.find(f => f.type === 'esriFieldTypeGlobalID') || {}).name || '';
+    let count = '?';
+    try { count = (await rest(url + '/query', { where: '1=1', returnCountOnly: true })).count; } catch(e){}
+    S.rels = [];
+    const base = url.replace(/\/\d+$/, '');
+    for (const r of (meta.relationships || [])){
+      if (r.role && r.role !== 'esriRelRoleOrigin') continue;
+      try {
+        const rurl = base + '/' + r.relatedTableId;
+        const rm = await rest(rurl, {}, 'GET');
+        const back = (rm.relationships || []).find(x => x.id === r.id);
+        if (!back) continue;
+        S.rels.push({
+          id: String(r.id), name: rm.name || r.name, url: rurl, meta: rm, pk: r.keyField, fk: back.keyField,
+          fields: rm.fields, fmap: Object.fromEntries(rm.fields.map(f => [f.name, f])),
+          oidField: rm.objectIdField || (rm.fields.find(f => f.type === 'esriFieldTypeOID') || {}).name
+        });
+      } catch(e){ console.warn('Relationship', r, e); }
+    }
+    const saved = store.get('flv_rules_' + url);
+    S.rules = Array.isArray(saved) ? saved.filter(r => r && RULES[r.type]) : [];
+    S.run = null;
+    store.set('flv_lastLayer', url);
+    $('#pickWrap').classList.add('hidden');
+    renderLayerInfo(count);
+    ['#secRules', '#secRun'].forEach(s => $(s).classList.remove('hidden'));
+    $('#secWrite').classList.add('hidden');
+    $('#results').innerHTML = '';
+    renderRules();
+    toast(`Loaded “${meta.name}”`, 'ok', 2500);
+  } catch(e){ toast(e.message, 'err'); }
+  finally { btn.disabled = false; btn.textContent = 'Load layer'; }
+}
+function canEdit(){
+  const c = String(S.meta?.capabilities || '').toLowerCase();
+  return c.includes('update') || c.includes('editing');
+}
+function renderLayerInfo(count){
+  const m = S.meta, gt = (m.geometryType || 'Table (no geometry)').replace('esriGeometry', '');
+  $('#layerInfo').innerHTML = `<div class="kv">
+    <div><b>Name</b>${esc(m.name)}</div>
+    <div><b>Type</b>${esc(gt)}</div>
+    <div><b>Records</b>${esc(count)}</div>
+    <div><b>Fields</b>${m.fields.length}</div>
+    <div><b>Related tables</b>${S.rels.length ? S.rels.map(r => esc(r.name)).join(', ') : '–'}</div>
+    <div><b>Write-back</b>${canEdit() ? '<span class="badge ok">Editable</span>' : '<span class="badge grey">Read-only</span>'}</div>
+  </div>`;
+}
+
+/* ============================================================
+   Rule editor
+   ============================================================ */
+function defaults(type){
+  const p = {};
+  for (const s of RULES[type].params){
+    if (s.d !== undefined) p[s.k] = s.d;
+    else if (s.t === 'fields') p[s.k] = [];
+    else if (s.t === 'rel') p[s.k] = S.rels[0]?.id || '';
+    else p[s.k] = '';
+  }
+  return p;
+}
+function newRule(type, p = {}, name = '', sev = 'error'){
+  return { id: uid(), type, name, sev, on: true, p: { ...defaults(type), ...p } };
+}
+let saveT;
+function saveRules(){ clearTimeout(saveT); saveT = setTimeout(() => store.set('flv_rules_' + S.layerUrl, S.rules.map(({ _re, _polys, ...r }) => r)), 250); }
+
+function fieldOpts(fields, cur, filter){
+  const sys = systemFields(S.meta);
+  return fields.filter(f => f.type !== 'esriFieldTypeGeometry' && (!filter || filter(f)))
+    .sort((a, b) => (sys.has(a.name) - sys.has(b.name)))
+    .map(f => `<option value="${esc(f.name)}" ${f.name === cur ? 'selected' : ''}>${esc(f.alias && f.alias !== f.name ? `${f.alias} (${f.name})` : f.name)}</option>`).join('');
+}
+function msSummary(sel, fmap){ return sel.length ? `${sel.length} selected: ${sel.map(x => lbl(x, fmap)).join(', ')}` : 'Select fields…'; }
+function renderParam(rule, s){
+  const v = rule.p[s.k];
+  const isRelF = s.t === 'relField';
+  const R = relOf(rule);
+  let ctl = '';
+  switch (s.t){
+    case 'field':
+    case 'relField': {
+      const flds = isRelF ? (R ? R.fields : []) : S.fields;
+      ctl = `<select data-k="${s.k}"><option value="">${s.opt ? '— none —' : 'Select field…'}</option>${fieldOpts(flds, v, s.filter)}</select>`;
+      if (v && !(isRelF ? (R && R.fmap[v]) : S.fmap[v])) ctl += `<small style="color:var(--err)">Field “${esc(v)}” is not in this layer</small>`;
+      break;
+    }
+    case 'fields': {
+      const sel = Array.isArray(v) ? v : [];
+      const list = S.fields.filter(f => f.type !== 'esriFieldTypeGeometry' && (!s.filter || s.filter(f)));
+      ctl = `<details class="ms" data-k="${s.k}"><summary>${esc(msSummary(sel))}</summary><div class="ms-pop">
+        <div class="ms-tools"><input type="text" class="ms-filter" placeholder="Filter…"><button type="button" class="ghost" data-ms="all">All</button><button type="button" class="ghost" data-ms="none">None</button></div>
+        <div class="ms-list">${list.map(f => `<label><input type="checkbox" value="${esc(f.name)}" ${sel.includes(f.name) ? 'checked' : ''}>${esc(f.alias || f.name)} <small>${f.alias && f.alias !== f.name ? esc(f.name) : ''}</small></label>`).join('') || '<span class="note">No suitable fields in this layer</span>'}</div></div></details>`;
+      break;
+    }
+    case 'op':
+      ctl = `<select data-k="${s.k}">${Object.entries(OPS_SHORT).map(([k, t]) => `<option value="${k}" ${k === v ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
+      break;
+    case 'text': {
+      const disabled = s.of && NO_VALUE_OPS.has(rule.p[s.of]);
+      ctl = `<input type="text" data-k="${s.k}" value="${esc(v ?? '')}" ${disabled ? 'disabled placeholder="(not needed)"' : ''}>`;
+      break;
+    }
+    case 'num':
+      ctl = `<input type="number" step="any" data-k="${s.k}" value="${esc(v ?? '')}">`;
+      break;
+    case 'check':
+      return `<label class="param chk"><input type="checkbox" data-k="${s.k}" ${v !== false && v !== '' && v !== undefined ? 'checked' : ''}> ${esc(s.l)}</label>`;
+    case 'rel':
+      ctl = S.rels.length
+        ? `<select data-k="${s.k}" data-rerender="1">${S.rels.map(r => `<option value="${esc(r.id)}" ${r.id === String(v) ? 'selected' : ''}>${esc(r.name)}</option>`).join('')}</select>`
+        : '<small style="color:var(--err)">This layer has no related tables</small>';
+      break;
+  }
+  return `<div class="param ${s.wide ? 'wide' : ''}"><span>${esc(s.l)}</span>${ctl}${s.h ? `<small>${esc(s.h)}</small>` : ''}</div>`;
+}
+function typeOptions(cur){
+  const groups = {};
+  for (const [k, d] of Object.entries(RULES)){
+    if (d.geom && !S.meta?.geometryType) continue;
+    if (d.rel && !S.rels.length) continue;
+    (groups[d.g] = groups[d.g] || []).push(`<option value="${k}" ${k === cur ? 'selected' : ''}>${esc(d.l)}</option>`);
+  }
+  return Object.entries(groups).map(([g, o]) => `<optgroup label="${esc(g)}">${o.join('')}</optgroup>`).join('');
+}
+function ruleCard(r, i){
+  const d = RULES[r.type];
+  return `<div class="rule ${r.sev === 'warning' ? 'warning' : ''} ${r.on === false ? 'off' : ''}" data-id="${r.id}">
+    <div class="rule-head">
+      <input type="checkbox" data-h="on" ${r.on !== false ? 'checked' : ''} title="Enable / disable">
+      <span class="idx">${i + 1}</span>
+      <select class="type" data-h="type">${typeOptions(r.type)}</select>
+      <input type="text" class="name" data-h="name" value="${esc(r.name || '')}" placeholder="Rule name (optional – shown in the report)">
+      <select class="sev" data-h="sev"><option value="error" ${r.sev !== 'warning' ? 'selected' : ''}>Error</option><option value="warning" ${r.sev === 'warning' ? 'selected' : ''}>Warning</option></select>
+      <span class="acts">
+        <button class="ghost" data-act="up" title="Move up">↑</button>
+        <button class="ghost" data-act="down" title="Move down">↓</button>
+        <button class="ghost" data-act="dup" title="Duplicate">⧉</button>
+        <button class="ghost" data-act="del" title="Delete" style="color:var(--err)">✕</button>
+      </span>
+    </div>
+    <div class="rule-desc">${esc(d.d)}</div>
+    ${d.params.length ? `<div class="rule-params">${d.params.map(s => renderParam(r, s)).join('')}</div>` : ''}
+  </div>`;
+}
+function renderRules(){
+  $('#addType').innerHTML = typeOptions('required');
+  $('#rulesList').innerHTML = S.rules.length
+    ? S.rules.map(ruleCard).join('')
+    : '<div class="empty">No rules yet. Click <b>✦ Suggest rules from schema</b> for a quick start, or pick a rule type and click <b>+ Add rule</b>.</div>';
+}
+function rerenderRule(id){
+  const i = S.rules.findIndex(r => r.id === id);
+  const el = $(`.rule[data-id="${id}"]`);
+  if (i < 0 || !el) return renderRules();
+  el.outerHTML = ruleCard(S.rules[i], i);
+}
+function onRuleEvent(e){
+  const card = e.target.closest('.rule'); if (!card) return;
+  const r = S.rules.find(x => x.id === card.dataset.id); if (!r) return;
+  const t = e.target;
+  // multi-select checkbox / filter
+  const ms = t.closest('details.ms');
+  if (ms){
+    if (t.classList.contains('ms-filter')){
+      const q = t.value.toLowerCase();
+      $$('.ms-list label', ms).forEach(l => l.style.display = l.textContent.toLowerCase().includes(q) ? '' : 'none');
+      return;
+    }
+    if (t.type === 'checkbox'){
+      r.p[ms.dataset.k] = $$('.ms-list input:checked', ms).map(c => c.value);
+      $('summary', ms).textContent = msSummary(r.p[ms.dataset.k]);
+      saveRules();
+    }
+    return;
+  }
+  if (t.dataset.h){
+    const h = t.dataset.h;
+    if (h === 'on'){ r.on = t.checked; card.classList.toggle('off', !r.on); }
+    else if (h === 'name'){ r.name = t.value; }
+    else if (h === 'sev'){ r.sev = t.value; card.classList.toggle('warning', r.sev === 'warning'); }
+    else if (h === 'type' && e.type === 'change'){ r.type = t.value; r.p = defaults(r.type); rerenderRule(r.id); }
+    saveRules(); return;
+  }
+  if (t.dataset.k){
+    const spec = RULES[r.type].params.find(s => s.k === t.dataset.k); if (!spec) return;
+    if (spec.t === 'check') r.p[spec.k] = t.checked;
+    else if (spec.t === 'num') r.p[spec.k] = t.value === '' ? '' : Number(t.value);
+    else r.p[spec.k] = t.value;
+    if (e.type === 'change' && (spec.t === 'rel' || spec.t === 'op')) rerenderRule(r.id);
+    saveRules();
+  }
+}
+function onRuleClick(e){
+  const b = e.target.closest('button'); if (!b) return;
+  const card = b.closest('.rule');
+  if (b.dataset.ms && card){
+    const ms = b.closest('details.ms'), r = S.rules.find(x => x.id === card.dataset.id);
+    $$('.ms-list label', ms).forEach(l => { if (l.style.display !== 'none') $('input', l).checked = b.dataset.ms === 'all'; });
+    r.p[ms.dataset.k] = $$('.ms-list input:checked', ms).map(c => c.value);
+    $('summary', ms).textContent = msSummary(r.p[ms.dataset.k]);
+    saveRules(); return;
+  }
+  if (!b.dataset.act || !card) return;
+  const i = S.rules.findIndex(x => x.id === card.dataset.id);
+  if (b.dataset.act === 'del') S.rules.splice(i, 1);
+  if (b.dataset.act === 'dup'){ const c = JSON.parse(JSON.stringify(S.rules[i])); c.id = uid(); c.name = c.name ? c.name + ' (copy)' : ''; S.rules.splice(i + 1, 0, c); }
+  if (b.dataset.act === 'up' && i > 0) [S.rules[i - 1], S.rules[i]] = [S.rules[i], S.rules[i - 1]];
+  if (b.dataset.act === 'down' && i < S.rules.length - 1) [S.rules[i + 1], S.rules[i]] = [S.rules[i], S.rules[i + 1]];
+  saveRules(); renderRules();
+}
+function suggestRules(){
+  if (!S.meta) return;
+  const sys = systemFields(S.meta), add = [];
+  const userF = S.fields.filter(f => !sys.has(f.name) && f.type !== 'esriFieldTypeGeometry');
+  const req = userF.filter(f => f.nullable === false).map(f => f.name);
+  if (req.length) add.push(newRule('required', { fields: req }, 'Required fields (set as not-null in the schema)'));
+  const dom = userF.filter(f => f.domain && f.domain.type === 'codedValue').map(f => f.name);
+  if (dom.length) add.push(newRule('domain', { fields: dom }, 'Values must come from the choice lists'));
+  userF.filter(f => f.domain && f.domain.type === 'range' && f.domain.range).forEach(f =>
+    add.push(newRule('compare', { field: f.name, op: 'between', value: `${f.domain.range[0]},${f.domain.range[1]}` }, `${f.alias || f.name} within allowed range`)));
+  const dates = userF.filter(f => DATE_T.has(f.type)).map(f => f.name);
+  if (dates.length) add.push(newRule('future', { fields: dates }, 'No future dates', 'warning'));
+  if (S.meta.geometryType) add.push(newRule('geomMissing', {}, 'Location captured'));
+  if (S.meta.geometryType === 'esriGeometryPoint') add.push(newRule('dupNear', { meters: 5 }, 'Possible double submission (within 5 m)', 'warning'));
+  S.rels.forEach(R => add.push(newRule('orphans', { rel: R.id }, `Orphan records in ${R.name}`, 'warning')));
+  if (!add.length) return toast('Nothing to suggest from this schema – add rules manually.');
+  S.rules.push(...add); saveRules(); renderRules();
+  toast(`Added ${add.length} suggested rule(s). Review them, then add your own (required fields, sums, if/then…).`, 'ok', 7000);
+}
+function exportRules(){
+  if (!S.rules.length) return toast('No rules to export', 'err');
+  const data = { app: 'feature-layer-validator', version: 1, layer: S.layerUrl, layerName: S.meta?.name, exported: new Date().toISOString(),
+    rules: S.rules.map(({ _re, _polys, ...r }) => r) };
+  download(`rules_${(S.meta?.name || 'layer').replace(/[^\w-]+/g, '_')}.json`, new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+}
+async function importRules(file){
+  try {
+    const j = JSON.parse(await file.text());
+    const arr = Array.isArray(j) ? j : j.rules;
+    if (!Array.isArray(arr)) throw new Error('Not a rule-set file');
+    const clean = arr.filter(r => r && RULES[r.type]).map(r => {
+      const p = defaults(r.type);
+      for (const s of RULES[r.type].params){
+        const v = r.p?.[s.k];
+        if (v === undefined) continue;
+        if (s.t === 'fields') p[s.k] = Array.isArray(v) ? v.map(String) : [];
+        else if (s.t === 'check') p[s.k] = !!v;
+        else if (s.t === 'num') p[s.k] = v === '' ? '' : Number(v);
+        else p[s.k] = String(v);
+      }
+      return { id: uid(), type: r.type, name: String(r.name || ''), sev: r.sev === 'warning' ? 'warning' : 'error', on: r.on !== false, p };
+    });
+    if (!clean.length) throw new Error('No valid rules found in the file');
+    const mode = S.rules.length ? await modal('Import rule set', `<p>${clean.length} rule(s) found. Replace the current ${S.rules.length} rule(s) or add to them?</p>`,
+      [{ label: 'Cancel', value: null }, { label: 'Add', value: 'add' }, { label: 'Replace', value: 'replace', cls: 'primary' }]) : 'replace';
+    if (!mode) return;
+    S.rules = mode === 'replace' ? clean : [...S.rules, ...clean];
+    saveRules(); renderRules();
+    toast(`Imported ${clean.length} rule(s)`, 'ok');
+  } catch(e){ toast('Import failed: ' + e.message, 'err'); }
+}
+function checkRules(rules){
+  const errs = [];
+  rules.forEach(r => {
+    const n = `Rule ${S.rules.indexOf(r) + 1} “${ruleName(r)}”`;
+    const d = RULES[r.type];
+    if (d.geom && !S.meta.geometryType) errs.push(`${n}: this layer has no geometry`);
+    for (const s of d.params){
+      if (s.opt || s.t === 'check') continue;
+      if (s.of && NO_VALUE_OPS.has(r.p[s.of])) continue;
+      const v = r.p[s.k];
+      if (Array.isArray(v) ? !v.length : (v === null || v === undefined || v === '')){ errs.push(`${n}: “${s.l}” is not set`); continue; }
+      if (s.t === 'field' && !S.fmap[v]) errs.push(`${n}: field “${v}” is not in this layer`);
+      if (s.t === 'fields'){ const miss = v.filter(x => !S.fmap[x]); if (miss.length) errs.push(`${n}: field(s) ${miss.join(', ')} not in this layer`); }
+      if (s.t === 'rel' && !relOf(r)) errs.push(`${n}: relationship not found`);
+      if (s.t === 'relField'){ const R = relOf(r); if (R && !R.fmap[v]) errs.push(`${n}: field “${v}” is not in ${R.name}`); }
+    }
+    if (r.type === 'pattern'){ try { new RegExp(r.p.pattern); } catch(e){ errs.push(`${n}: the pattern is not a valid regular expression`); } }
+    // literal values must parse for number/date fields
+    const chk = (field, op, val, fmap) => {
+      if (!field || !op || NO_VALUE_OPS.has(op) || !fmap[field]) return;
+      const kind = kindOf(fmap[field]); if (kind === 'str') return;
+      const parts = op === 'between' ? splitRange(val) : (op === 'in' || op === 'nin') ? splitList(val) : [val];
+      if (op === 'between' && parts.length !== 2) errs.push(`${n}: “between” needs two values, e.g. 1,100`);
+      parts.forEach(p => { if (!/^\{.+\}$/.test(String(p).trim()) && operand(p, {}, fmap, kind).bad) errs.push(`${n}: “${p}” is not a valid ${kind === 'num' ? 'number' : 'date'} for ${field}`); });
+    };
+    if (r.type === 'compare') chk(r.p.field, r.p.op, r.p.value, S.fmap);
+    if (r.type === 'conditional'){ chk(r.p.ifField, r.p.ifOp, r.p.ifValue, S.fmap); chk(r.p.thenField, r.p.thenOp, r.p.thenValue, S.fmap); }
+    if (r.type === 'relCheck' && relOf(r)) chk(r.p.relField, r.p.op, r.p.value, relOf(r).fmap);
+  });
+  return errs;
+}
+
+/* ============================================================
+   Run
+   ============================================================ */
+function progress(text, frac){
+  $('#runProgress').classList.remove('hidden');
+  $('#progText').textContent = text;
+  if (frac != null) $('#progBar').style.width = Math.round(Math.min(1, Math.max(0, frac)) * 100) + '%';
+}
+async function runValidation(){
+  if (!S.meta) return toast('Load a layer first', 'err');
+  const rules = S.rules.filter(r => r.on !== false);
+  if (!rules.length) return toast('Add at least one enabled rule', 'err');
+  const errs = checkRules(rules);
+  if (errs.length){ await modal('Please fix these rules first', `<ul>${errs.map(e => `<li>${esc(e)}</li>`).join('')}</ul>`); return; }
+  const btn = $('#btnRun'); btn.disabled = true;
+  const t0 = Date.now();
+  const where = $('#whereClause').value.trim() || '1=1';
+  try {
+    progress('Finding records…', 0.02);
+    const features = await fetchAll(S.layerUrl, {
+      where, geometry: !!S.meta.geometryType,
+      chunk: Math.min(500, S.meta.maxRecordCount || 500),
+      onProgress: (n, t) => progress(`Downloading records ${n.toLocaleString()} / ${t.toLocaleString()}`, 0.05 + 0.55 * n / t)
+    });
+    const ctx = { features, rel: {}, parentKeys: {} };
+    // related data
+    const relIds = [...new Set(rules.filter(r => RULES[r.type].rel).map(r => String(r.p.rel)))];
+    for (const id of relIds){
+      const R = S.rels.find(x => x.id === id);
+      progress(`Downloading related records from ${R.name}…`, 0.62);
+      const kids = await fetchAll(R.url, { geometry: false, chunk: Math.min(500, R.meta.maxRecordCount || 500),
+        onProgress: (n, t) => progress(`Downloading ${R.name} ${n.toLocaleString()} / ${t.toLocaleString()}`, 0.62 + 0.15 * n / t) });
+      const map = new Map();
+      for (const k of kids){ const fk = normKey(k.attributes[R.fk]); if (fk === null) continue; if (!map.has(fk)) map.set(fk, []); map.get(fk).push(k); }
+      ctx.rel[id] = { features: kids, map };
+      if (rules.some(r => RULES[r.type].parents && String(r.p.rel) === id)){
+        const ps = where.trim() === '1=1' ? features : await fetchAll(S.layerUrl, { outFields: R.pk, geometry: false });
+        ctx.parentKeys[id] = new Set(ps.map(p => normKey(p.attributes[R.pk])).filter(Boolean));
+      }
+    }
+    // rule preparation (regex, boundary download)
+    for (const r of rules){
+      const d = RULES[r.type];
+      if (d.prep) d.prep(r, ctx);
+      if (d.load){ progress(`Downloading boundaries for “${ruleName(r)}”…`, 0.8); await d.load(r, ctx); }
+    }
+    // evaluate
+    const issues = [];
+    for (let i = 0; i < rules.length; i++){
+      const r = rules[i], d = RULES[r.type];
+      progress(`Checking rule ${i + 1} of ${rules.length}: ${ruleName(r)}`, 0.85 + 0.15 * i / rules.length);
+      await sleep(0);
+      const push = (x, oid) => issues.push({ table: x.table || '', oid: x.oid ?? oid, ruleId: r.id, rule: ruleName(r), sev: r.sev === 'warning' ? 'warning' : 'error', field: x.field || '', msg: x.msg });
+      try {
+        if (d.all) d.all(r, ctx).forEach(x => push(x));
+        else for (const f of features) d.per(r, f.attributes, ctx, f).forEach(x => push(x, f.attributes[S.oidField]));
+      } catch(e){ console.error(e); throw new Error(`Rule “${ruleName(r)}” failed: ${e.message}`); }
+    }
+    const status = new Map(), byOid = new Map();
+    features.forEach(f => byOid.set(f.attributes[S.oidField], f));
+    for (const x of issues) if (!x.table){
+      if (x.sev === 'error' || !status.has(x.oid)) status.set(x.oid, x.sev);
+    }
+    S.run = { when: new Date(), ms: Date.now() - t0, where, rules, features, byOid, issues, status, ctx };
+    S.page = 0; S.filter = { sev: '', rule: '', q: '' };
+    progress(`Done – ${features.length.toLocaleString()} records checked in ${((Date.now() - t0) / 1000).toFixed(1)} s`, 1);
+    renderResults(); renderWriteBack();
+  } catch(e){
+    toast(e.message, 'err');
+    progress('Stopped: ' + e.message, 0);
+  } finally { btn.disabled = false; }
+}
+
+/* ============================================================
+   Results
+   ============================================================ */
+function renderResults(){
+  const R = S.run; if (!R){ $('#results').innerHTML = ''; return; }
+  const n = R.features.length;
+  let err = 0, warn = 0;
+  R.status.forEach(v => v === 'error' ? err++ : warn++);
+  const pass = n - err - warn;
+  const childIssues = R.issues.filter(x => x.table).length;
+  const pct = x => n ? (100 * x / n) : 0;
+  const perRule = R.rules.map(r => {
+    const xs = R.issues.filter(x => x.ruleId === r.id);
+    return { r, issues: xs.length, recs: new Set(xs.map(x => (x.table || '') + '#' + x.oid)).size };
+  });
+  $('#results').innerHTML = `
+    <h3>Summary</h3>
+    <div class="stats">
+      <div class="stat"><b>${n.toLocaleString()}</b><span>records checked</span></div>
+      <div class="stat ok"><b>${pass.toLocaleString()}</b><span>passed (${pct(pass).toFixed(1)}%)</span></div>
+      <div class="stat warning"><b>${warn.toLocaleString()}</b><span>warnings only</span></div>
+      <div class="stat error"><b>${err.toLocaleString()}</b><span>with errors</span></div>
+      <div class="stat"><b>${R.issues.length.toLocaleString()}</b><span>issues in total${childIssues ? ` (${childIssues} in related tables)` : ''}</span></div>
+    </div>
+    <div class="bar" title="Passed / warnings / errors"><i style="width:${pct(pass)}%;background:var(--ok)"></i><i style="width:${pct(warn)}%;background:#e6a23c"></i><i style="width:${pct(err)}%;background:var(--err)"></i></div>
+    <div class="row" style="justify-content:space-between;align-items:center">
+      <span class="note">Checked ${esc(fmtDate(R.when))} · filter <code>${esc(R.where)}</code></span>
+      <span class="row"><button id="btnXlsx" class="primary">⬇ Excel report</button><button id="btnCsv">⬇ CSV (issues)</button></span>
+    </div>
+    <h3>By rule</h3>
+    <div class="tbl-wrap" style="max-height:none"><table>
+      <thead><tr><th>#</th><th>Rule</th><th>Severity</th><th>Records flagged</th><th>Issues</th></tr></thead>
+      <tbody>${perRule.map((x, i) => `<tr class="click" data-rule="${x.r.id}"><td>${i + 1}</td><td>${esc(ruleName(x.r))}<div class="note">${esc(RULES[x.r.type].l)}</div></td>
+        <td><span class="badge ${x.r.sev === 'warning' ? 'warning' : 'error'}">${x.r.sev === 'warning' ? 'Warning' : 'Error'}</span></td>
+        <td>${x.recs ? `<b>${x.recs.toLocaleString()}</b>` : '<span class="badge ok">✓ none</span>'}</td><td>${x.issues.toLocaleString()}</td></tr>`).join('')}</tbody>
+    </table></div>
+    <h3>Issues</h3>
+    <div class="row" style="margin-bottom:8px">
+      <label class="f" style="width:150px">Severity<select id="fSev"><option value="">All</option><option value="error">Errors</option><option value="warning">Warnings</option></select></label>
+      <label class="f grow">Rule<select id="fRule"><option value="">All rules</option>${R.rules.map(r => `<option value="${r.id}">${esc(ruleName(r))}</option>`).join('')}</select></label>
+      <label class="f grow">Search<input type="text" id="fQ" placeholder="OBJECTID, field or text…"></label>
+    </div>
+    <div id="issueTable"></div>`;
+  $('#btnXlsx').onclick = exportXlsx;
+  $('#btnCsv').onclick = exportCsv;
+  $('#fSev').onchange = e => { S.filter.sev = e.target.value; S.page = 0; renderIssues(); };
+  $('#fRule').onchange = e => { S.filter.rule = e.target.value; S.page = 0; renderIssues(); };
+  $('#fQ').oninput = e => { S.filter.q = e.target.value.toLowerCase(); S.page = 0; renderIssues(); };
+  $$('#results tr[data-rule]').forEach(tr => tr.onclick = () => { $('#fRule').value = tr.dataset.rule; S.filter.rule = tr.dataset.rule; S.page = 0; renderIssues(); $('#issueTable').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+  renderIssues();
+}
+function filteredIssues(){
+  const { sev, rule, q } = S.filter;
+  return S.run.issues.filter(x => (!sev || x.sev === sev) && (!rule || x.ruleId === rule) &&
+    (!q || String(x.oid) === q || `${x.table} ${x.rule} ${x.field} ${lbl(x.field)} ${x.msg}`.toLowerCase().includes(q)));
+}
+function renderIssues(){
+  const list = filteredIssues(), PER = 100;
+  const pages = Math.max(1, Math.ceil(list.length / PER));
+  S.page = Math.min(S.page, pages - 1);
+  const rows = list.slice(S.page * PER, S.page * PER + PER);
+  const hasChild = S.run.issues.some(x => x.table);
+  $('#issueTable').innerHTML = list.length ? `
+    <div class="tbl-wrap"><table><thead><tr>${hasChild ? '<th>Table</th>' : ''}<th>OBJECTID</th><th>Severity</th><th>Rule</th><th>Field</th><th>Problem</th></tr></thead>
+    <tbody>${rows.map(x => `<tr>${hasChild ? `<td>${esc(x.table || S.meta.name)}</td>` : ''}<td><a class="oid" data-oid="${esc(x.oid)}" data-table="${esc(x.table)}">${esc(x.oid)}</a></td>
+      <td><span class="badge ${x.sev}">${x.sev === 'warning' ? 'Warning' : 'Error'}</span></td><td>${esc(x.rule)}</td><td>${esc(x.field ? lbl(x.field) : '')}</td><td>${esc(x.msg)}</td></tr>`).join('')}</tbody></table></div>
+    <div class="pager">${list.length.toLocaleString()} issue(s) · page ${S.page + 1} of ${pages}
+      <button id="pgPrev" ${S.page === 0 ? 'disabled' : ''}>‹ Prev</button><button id="pgNext" ${S.page >= pages - 1 ? 'disabled' : ''}>Next ›</button></div>`
+    : `<div class="empty">${S.run.issues.length ? 'No issues match the filter.' : '🎉 No issues found – all records passed every rule.'}</div>`;
+  if (list.length){
+    $('#pgPrev').onclick = () => { S.page--; renderIssues(); };
+    $('#pgNext').onclick = () => { S.page++; renderIssues(); };
+    $$('#issueTable a.oid').forEach(a => a.onclick = () => showRecord(a.dataset.oid, a.dataset.table));
+  }
+}
+function showRecord(oidStr, table){
+  const R = S.run;
+  let feat, fields, fmap, title;
+  if (table){
+    const rel = S.rels.find(r => r.name === table);
+    const all = Object.entries(R.ctx.rel).find(([id]) => id === rel?.id)?.[1]?.features || [];
+    feat = all.find(f => String(f.attributes[rel.oidField]) === oidStr);
+    fields = rel?.fields || []; fmap = rel?.fmap || {}; title = `${table} – OBJECTID ${oidStr}`;
+  } else {
+    feat = [...R.byOid.values()].find(f => String(f.attributes[S.oidField]) === oidStr);
+    fields = S.fields; fmap = S.fmap; title = `${S.meta.name} – OBJECTID ${oidStr}`;
+  }
+  if (!feat) return toast('Record not found in this run', 'err');
+  const iss = R.issues.filter(x => String(x.oid) === oidStr && x.table === (table || ''));
+  const badF = new Set(iss.map(x => x.field));
+  const p = featPoint(feat.geometry);
+  const html = `
+    <h3 style="margin-top:0">Problems (${iss.length})</h3>
+    <ul>${iss.map(x => `<li><span class="badge ${x.sev}">${x.sev === 'warning' ? 'Warning' : 'Error'}</span> <b>${esc(x.rule)}</b> – ${esc(x.msg)}</li>`).join('')}</ul>
+    ${p ? `<p class="note">Location: ${p[1].toFixed(6)}, ${p[0].toFixed(6)} · <a href="https://www.google.com/maps?q=${p[1]},${p[0]}" target="_blank" rel="noopener">open in map</a></p>` : ''}
+    <h3>Attributes</h3>
+    <table><tbody>${fields.filter(f => f.type !== 'esriFieldTypeGeometry').map(f => `<tr class="${badF.has(f.name) ? 'hl' : ''}"><td style="width:40%;color:var(--muted)">${esc(f.alias || f.name)}<div style="font-size:11px">${f.alias && f.alias !== f.name ? esc(f.name) : ''}</div></td><td>${esc(fmtv(f.name, feat.attributes[f.name], fmap))}</td></tr>`).join('')}</tbody></table>`;
+  modal(title, html);
+}
+
+/* --- exports --- */
+function issueRows(){
+  return S.run.issues.map(x => ({
+    'Table': x.table || S.meta.name, 'OBJECTID': x.oid,
+    'GlobalID': !x.table && S.gidField ? (S.run.byOid.get(x.oid)?.attributes[S.gidField] ?? '') : '',
+    'Severity': x.sev === 'warning' ? 'Warning' : 'Error', 'Rule': x.rule, 'Field': x.field ? lbl(x.field) : '', 'Field name': x.field, 'Problem': x.msg
+  }));
+}
+function exportCsv(){
+  const rows = issueRows();
+  if (!rows.length) return toast('No issues to export');
+  const head = Object.keys(rows[0]);
+  const cell = v => { const s = String(v ?? ''); return /[",\n;]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  const csv = '﻿' + [head.join(','), ...rows.map(r => head.map(h => cell(r[h])).join(','))].join('\r\n');
+  download(`validation_issues_${(S.meta.name || 'layer').replace(/[^\w-]+/g, '_')}_${stamp(S.run.when)}.csv`, new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+}
+function exportXlsx(){
+  if (typeof XLSX === 'undefined'){ toast('Excel library could not load – exporting CSV instead'); return exportCsv(); }
+  const R = S.run, wb = XLSX.utils.book_new();
+  let err = 0, warn = 0; R.status.forEach(v => v === 'error' ? err++ : warn++);
+  const summary = [
+    ['Feature Layer Validator – report'], [],
+    ['Layer', S.meta.name], ['URL', S.layerUrl], ['Filter', R.where], ['Checked on', fmtDate(R.when)], ['Checked by', S.user || ''],
+    [], ['Records checked', R.features.length], ['Passed', R.features.length - err - warn], ['Warnings only', warn], ['With errors', err], ['Issues in total', R.issues.length],
+    [], ['#', 'Rule', 'Type', 'Severity', 'Records flagged', 'Issues']
+  ];
+  R.rules.forEach((r, i) => {
+    const xs = R.issues.filter(x => x.ruleId === r.id);
+    summary.push([i + 1, ruleName(r), RULES[r.type].l, r.sev === 'warning' ? 'Warning' : 'Error', new Set(xs.map(x => x.table + '#' + x.oid)).size, xs.length]);
+  });
+  const ws1 = XLSX.utils.aoa_to_sheet(summary); ws1['!cols'] = [{ wch: 18 }, { wch: 48 }, { wch: 40 }, { wch: 10 }, { wch: 15 }, { wch: 8 }];
+  XLSX.utils.book_append_sheet(wb, ws1, 'Summary');
+  const ir = issueRows();
+  const ws2 = XLSX.utils.json_to_sheet(ir.length ? ir : [{ Result: 'No issues found' }]);
+  ws2['!cols'] = [{ wch: 18 }, { wch: 10 }, { wch: 38 }, { wch: 9 }, { wch: 36 }, { wch: 24 }, { wch: 18 }, { wch: 80 }];
+  XLSX.utils.book_append_sheet(wb, ws2, 'Issues');
+  // flagged records with all attributes
+  const used = new Set();
+  const heads = S.fields.filter(f => f.type !== 'esriFieldTypeGeometry').map(f => { let h = f.alias || f.name; if (used.has(h)) h = `${h} (${f.name})`; used.add(h); return [f.name, h]; });
+  const recs = [...R.status.keys()].map(oid => {
+    const f = R.byOid.get(oid), a = f.attributes;
+    const row = { 'Validation': R.status.get(oid) === 'error' ? 'Error' : 'Warning',
+      'Problems': R.issues.filter(x => !x.table && x.oid === oid).map(x => x.msg).join(' | ') };
+    const p = featPoint(f.geometry); if (p){ row.Latitude = p[1]; row.Longitude = p[0]; }
+    heads.forEach(([n, h]) => { row[h] = isEmpty(a[n]) ? '' : fmtv(n, a[n]); });
+    return row;
+  });
+  if (recs.length) XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(recs), 'Flagged records');
+  XLSX.writeFile(wb, `validation_${(S.meta.name || 'layer').replace(/[^\w-]+/g, '_')}_${stamp(R.when)}.xlsx`);
+}
+
+/* ============================================================
+   Write-back
+   ============================================================ */
+function renderWriteBack(){
+  if (!S.run) return;
+  $('#secWrite').classList.remove('hidden');
+  const sys = systemFields(S.meta);
+  const strF = S.fields.filter(f => !sys.has(f.name) && f.editable !== false && (f.type === 'esriFieldTypeString' || (f.domain && f.domain.type === 'codedValue')));
+  const txtF = S.fields.filter(f => !sys.has(f.name) && f.editable !== false && f.type === 'esriFieldTypeString' && !f.domain);
+  const dateF = S.fields.filter(f => !sys.has(f.name) && f.editable !== false && f.type === 'esriFieldTypeDate');
+  const cfg = store.get('flv_wb_' + S.layerUrl) || {};
+  const guess = re => (strF.find(f => re.test(f.name)) || {}).name || '';
+  const sf = cfg.status ?? guess(/valid|qc|qa|check|review/i);
+  const nf = cfg.notes ?? ((txtF.find(f => /note|comment|remark|issue|problem/i.test(f.name) && /valid|qc|qa|check/i.test(f.name)) || {}).name || '');
+  const opt = (list, cur, none) => `<option value="">${none}</option>` + list.map(f => `<option value="${esc(f.name)}" ${f.name === cur ? 'selected' : ''}>${esc(f.alias && f.alias !== f.name ? `${f.alias} (${f.name})` : f.name)}</option>`).join('');
+  $('#writeBody').innerHTML = `
+    ${canEdit() ? '' : '<div class="warnbox">This layer does not allow updates (it may be a read-only view, or you lack edit rights). You can still use the report and Excel export.</div>'}
+    <p class="note" style="margin-top:0">Stores the result on each record so you can filter, symbolise or build a dashboard on it, and send records back to data collectors. Add a text field such as <code>validation_status</code> (and optionally <code>validation_notes</code>, length 1000) to the layer first if it does not have one.</p>
+    <div class="wb-grid">
+      <label class="f">Status field<select id="wbStatus">${opt(strF, sf, 'Select field…')}</select></label>
+      <label class="f">Notes field (problems list)<select id="wbNotes">${opt(txtF, nf, '— don’t write notes —')}</select></label>
+      <label class="f">Checked-on date field<select id="wbDate">${opt(dateF, cfg.date || '', '— none —')}</select></label>
+    </div>
+    <div class="wb-grid" style="margin-top:10px" id="wbVals"></div>
+    <div class="radio">
+      <label><input type="radio" name="wbScope" value="all" ${cfg.scope !== 'issues' ? 'checked' : ''}> All ${S.run.features.length.toLocaleString()} checked records (passed records get the “passed” value)</label>
+      <label><input type="radio" name="wbScope" value="issues" ${cfg.scope === 'issues' ? 'checked' : ''}> Only the ${S.run.status.size.toLocaleString()} records with issues</label>
+    </div>
+    <div class="row" style="margin-top:12px"><button class="primary" id="btnWrite" ${canEdit() ? '' : 'disabled'}>Write results to the layer</button><span class="note" id="wbOut"></span></div>`;
+  const vals = () => {
+    const f = S.fmap[$('#wbStatus').value];
+    const c = store.get('flv_wb_' + S.layerUrl) || {};
+    const def = { pass: c.pass ?? 'Passed', warn: c.warn ?? 'Warning', fail: c.fail ?? 'Failed' };
+    const ctl = (k, l) => {
+      if (f && f.domain && f.domain.type === 'codedValue'){
+        const cur = f.domain.codedValues.find(cv => String(cv.code) === String(def[k]) || String(cv.name).toLowerCase() === String(def[k]).toLowerCase());
+        return `<label class="f">${l}<select data-v="${k}">${f.domain.codedValues.map(cv => `<option value="${esc(cv.code)}" ${cur && cur.code === cv.code ? 'selected' : ''}>${esc(cv.name)}</option>`).join('')}</select></label>`;
+      }
+      return `<label class="f">${l}<input type="text" data-v="${k}" value="${esc(def[k])}"></label>`;
+    };
+    $('#wbVals').innerHTML = ctl('pass', 'Value for passed records') + ctl('warn', 'Value for warnings only') + ctl('fail', 'Value for records with errors');
+  };
+  vals();
+  $('#wbStatus').onchange = vals;
+  $('#btnWrite').onclick = writeBack;
+}
+async function writeBack(){
+  const sf = $('#wbStatus').value, nf = $('#wbNotes').value, df = $('#wbDate').value;
+  if (!sf) return toast('Choose the status field', 'err');
+  const v = Object.fromEntries($$('#wbVals [data-v]').map(e => [e.dataset.v, e.value]));
+  const scope = $('input[name=wbScope]:checked').value;
+  store.set('flv_wb_' + S.layerUrl, { status: sf, notes: nf, date: df, scope, ...v });
+  const R = S.run, F = S.fmap[sf];
+  const cast = x => (F && NUM_T.has(F.type)) ? Number(x) : x;
+  const nLen = nf ? (S.fmap[nf].length || 255) : 0;
+  const now = Date.now();
+  const updates = [];
+  for (const f of R.features){
+    const oid = f.attributes[S.oidField], st = R.status.get(oid);
+    if (scope === 'issues' && !st) continue;
+    const a = { [S.oidField]: oid, [sf]: cast(st === 'error' ? v.fail : st === 'warning' ? v.warn : v.pass) };
+    if (nf){
+      let t = R.issues.filter(x => !x.table && x.oid === oid).map(x => `${x.rule}: ${x.msg}`).join(' | ');
+      if (t.length > nLen) t = t.slice(0, Math.max(0, nLen - 1)) + '…';
+      a[nf] = t || null;
+    }
+    if (df) a[df] = now;
+    updates.push({ attributes: a });
+  }
+  if (!updates.length) return toast('Nothing to update');
+  const ok = await modal('Write results to the layer?', `<p>This will update <b>${updates.length.toLocaleString()}</b> record(s) in <b>${esc(S.meta.name)}</b>:</p>
+    <ul><li><code>${esc(sf)}</code> ← status value</li>${nf ? `<li><code>${esc(nf)}</code> ← list of problems</li>` : ''}${df ? `<li><code>${esc(df)}</code> ← now</li>` : ''}</ul>
+    <p class="note">Only these fields are changed. If editor tracking is on, “Last edited” will change to you. This cannot be undone from here.</p>`,
+    [{ label: 'Cancel', value: false }, { label: `Update ${updates.length.toLocaleString()} records`, value: true, cls: 'primary' }]);
+  if (!ok) return;
+  const btn = $('#btnWrite'); btn.disabled = true;
+  let done = 0, failed = [];
+  try {
+    for (let i = 0; i < updates.length; i += 200){
+      const batch = updates.slice(i, i + 200);
+      const res = await rest(S.layerUrl + '/applyEdits', { updates: JSON.stringify(batch), rollbackOnFailure: false });
+      (res.updateResults || []).forEach(u => u.success ? done++ : failed.push(`${u.objectId}: ${u.error?.description || 'failed'}`));
+      $('#wbOut').textContent = `Updated ${done.toLocaleString()} / ${updates.length.toLocaleString()}…`;
+    }
+    $('#wbOut').textContent = `Updated ${done.toLocaleString()} record(s)${failed.length ? `, ${failed.length} failed` : ''}.`;
+    if (failed.length) modal('Some updates failed', `<ul>${failed.slice(0, 200).map(x => `<li>${esc(x)}</li>`).join('')}</ul>`);
+    else toast(`Updated ${done.toLocaleString()} record(s)`, 'ok');
+  } catch(e){ toast('Write-back stopped: ' + e.message, 'err'); $('#wbOut').textContent = `Updated ${done} before the error.`; }
+  finally { btn.disabled = false; }
+}
+
+/* ============================================================
+   Start-up
+   ============================================================ */
+function init(){
+  const cfg = store.get('flv_cfg') || {};
+  $('#portalUrl').value = cfg.portal || APP_CONFIG.portalUrl;
+  $('#clientId').value = APP_CONFIG.clientId || cfg.clientId || '';
+  if (APP_CONFIG.clientId) $('#clientId').closest('label').classList.add('hidden');
+  $$('#authTabs button').forEach(b => b.onclick = () => {
+    $$('#authTabs button').forEach(x => x.classList.toggle('on', x === b));
+    $$('[data-pane]').forEach(p => p.classList.toggle('hidden', p.dataset.pane !== b.dataset.tab));
+  });
+  $('#btnOAuth').onclick = oauthSignIn;
+  $('#btnPwd').onclick = passwordSignIn;
+  $('#uPass').onkeydown = e => { if (e.key === 'Enter') passwordSignIn(); };
+  $('#btnTok').onclick = tokenSignIn;
+  $('#portalUrl').onchange = saveCfg;
+  $('#btnLoad').onclick = () => loadLayer();
+  $('#layerUrl').onkeydown = e => { if (e.key === 'Enter') loadLayer(); };
+  $('#layerPick').onchange = e => e.target.value && loadLayer(e.target.value);
+  $('#btnAdd').onclick = () => { S.rules.push(newRule($('#addType').value)); saveRules(); renderRules(); $('#rulesList').lastElementChild?.scrollIntoView({ behavior: 'smooth', block: 'center' }); };
+  $('#btnSuggest').onclick = suggestRules;
+  $('#btnExportRules').onclick = exportRules;
+  $('#btnImportRules').onclick = () => $('#fileRules').click();
+  $('#fileRules').onchange = e => { const f = e.target.files[0]; if (f) importRules(f); e.target.value = ''; };
+  $('#btnClearRules').onclick = async () => {
+    if (!S.rules.length) return;
+    if (await modal('Clear all rules?', `<p>Remove all ${S.rules.length} rule(s) for this layer? Export them first if you may need them again.</p>`, [{ label: 'Cancel', value: false }, { label: 'Clear', value: true, cls: 'primary' }])){
+      S.rules = []; saveRules(); renderRules();
+    }
+  };
+  const rl = $('#rulesList');
+  rl.addEventListener('input', onRuleEvent);
+  rl.addEventListener('change', onRuleEvent);
+  rl.addEventListener('click', onRuleClick);
+  document.addEventListener('click', e => { $$('details.ms[open]').forEach(d => { if (!d.contains(e.target)) d.open = false; }); });
+  $('#btnRun').onclick = runValidation;
+
+  if (!handleOAuthReturn()){
+    const s = store.get('flv_session', 'session');
+    if (s && s.token && (!s.expires || s.expires > Date.now())){
+      S.token = s.token; S.expires = s.expires; S.user = s.user; S.portal = s.portal;
+      if (s.portal) $('#portalUrl').value = s.portal;
+    }
+  }
+  renderAuth();
+  const last = store.get('flv_lastLayer');
+  if (last){ $('#layerUrl').value = last; if (S.token) loadLayer(last); }
+}
+init();
+</script>
+</body>
+</html>
