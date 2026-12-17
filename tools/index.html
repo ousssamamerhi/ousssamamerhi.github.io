@@ -1,1 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NPA IM Tools</title>
+<meta name="theme-color" content="#0b6b72">
+<script>
+/* ======================= YOUR TOOLS =======================
+   One entry per tool. "url" is the web page (relative to this page, or a full address).
+   "notebook" (optional) is the item ID of the ArcGIS Notebook version; it opens in ArcGIS Online.
+   Add, remove or reorder entries here; nothing else needs editing.
+   ========================================================= */
+window.TOOLS = [
+  {
+    name: "NPA IM Migration System",
+    what: "Copy records from a source layer (or a file geodatabase) to a target layer in another portal: field mapping, value lists, overwrite, attachments, pictures into repeats, related tables, rejections.",
+    url: "../",                // the sign-in gate at the root of the site
+    notebook: "",              // e.g. "0123456789abcdef0123456789abcdef"
+    tag: "Migration"
+  },
+  {
+    name: "AGOL Status Cascade",
+    what: "When a main record matches a rule (AND / OR conditions), its related records in every related layer and table take the values you set, or copy them from the main record. Also runs from a control table.",
+    url: "../status-cascade/",
+    notebook: "",
+    tag: "Status"
+  },
+  {
+    name: "Feature Layer Validator",
+    what: "Run validation checks on data submitted to a feature layer: field, cross-field, duplicates, geometry and related-record rules, with a report and a status written back to the layer.",
+    url: "../validator/",
+    notebook: "",
+    tag: "Quality"
+  }
+];
+window.NOTEBOOK_PORTAL = "https://npaid.maps.arcgis.com";   // where the notebooks are opened
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+:root{--bg:#f3f6f7;--surface:#fff;--sunk:#eaf0f2;--ink:#16232a;--muted:#5a6a73;--line:#d8e0e4;--accent:#0b6b72;--accent-soft:#e1f0f0;
+  --f-display:"Barlow Semi Condensed","Arial Narrow",sans-serif;--f-body:"IBM Plex Sans",system-ui,"Segoe UI",sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.5}
+.wrap{max-width:1040px;margin:0 auto;padding:36px 18px 60px}
+header{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap;border-bottom:2px solid var(--ink);padding-bottom:14px;margin-bottom:26px}
+h1{font-family:var(--f-display);font-size:34px;line-height:1;margin:0;letter-spacing:.005em}
+.sub{color:var(--muted);margin-top:6px;max-width:620px}
+.org{font-family:var(--f-display);font-weight:600;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:18px;display:flex;flex-direction:column;gap:10px;transition:border-color .15s,box-shadow .15s}
+.card:hover{border-color:var(--accent);box-shadow:0 2px 14px rgba(11,107,114,.08)}
+.num{font-family:var(--f-display);font-weight:700;font-size:13px;color:var(--accent);letter-spacing:.06em}
+.tag{font-family:var(--f-display);font-weight:600;font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;background:var(--accent-soft);color:var(--accent);border-radius:999px;padding:2px 9px}
+.top{display:flex;justify-content:space-between;align-items:center}
+h2{font-family:var(--f-display);font-size:23px;line-height:1.1;margin:0}
+.what{color:var(--muted);font-size:14px;flex:1}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
+a.btn{display:inline-block;text-decoration:none;font-weight:600;font-size:14px;padding:8px 14px;border-radius:6px;border:1px solid var(--line);color:var(--ink);background:var(--surface)}
+a.btn:hover{border-color:var(--accent)}
+a.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+a.btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.foot{margin-top:28px;color:var(--muted);font-size:13px;border-top:1px solid var(--line);padding-top:12px}
+@media (max-width:600px){h1{font-size:28px}.wrap{padding-top:22px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <div class="org">Norwegian People's Aid · Information Management</div>
+      <h1>IM Tools</h1>
+      <div class="sub">Choose a tool to open it. Each tool asks you to sign in with your ArcGIS account and works only with the layers that account can see.</div>
+    </div>
+  </header>
+  <main class="grid" id="tools"></main>
+  <div class="foot">Each tool opens in a new tab, so you can keep several open at once. Tools with a notebook version can also be run from ArcGIS Online.</div>
+</div>
+<script>
+(function () {
+  const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const portal = String(window.NOTEBOOK_PORTAL || "https://www.arcgis.com").replace(/\/+$/, "");
+  document.getElementById("tools").innerHTML = (window.TOOLS || []).map((t, i) =>
+    '<section class="card"><div class="top"><span class="num">' + String(i + 1).padStart(2, "0") + '</span>' + (t.tag ? '<span class="tag">' + esc(t.tag) + '</span>' : "") + '</div>' +
+    '<h2>' + esc(t.name) + '</h2><div class="what">' + esc(t.what) + '</div><div class="actions">' +
+    '<a class="btn primary" href="' + esc(t.url) + '" target="_blank" rel="noopener">Open</a>' +
+    (/^[0-9a-f]{32}$/i.test(t.notebook || "") ? '<a class="btn" href="' + esc(portal + "/home/notebook/notebook.html?id=" + t.notebook) + '" target="_blank" rel="noopener">Notebook version</a>' : "") +
+    '</div></section>').join("");
+})();
+</script>
+</body>
+</html>
 
