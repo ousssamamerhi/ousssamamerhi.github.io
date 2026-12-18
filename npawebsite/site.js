@@ -6,15 +6,15 @@ window.SITE = {
   portal: "https://npaid.maps.arcgis.com",       // ArcGIS Online organisation where the notebook items are
   tools: {
     migration: "../",                            // NPA IM Migration System (the sign-in gate at the site root)
-    cascade:   "../status-cascade/"             // AGOL Status Cascade
-    //validator: "../validator/"                   // Feature Layer Validator
+    cascade:   "../status-cascade/",             // AGOL Status Cascade
+    validator: "../validator/"                   // Feature Layer Validator
   },
   notebooks: {
     // item ID (32 characters) of each notebook in ArcGIS Online; empty = "ask for access" is shown
-    migration: "",
-    cascade:   "ea0640dfb1d94396ae085c8d960727a8"
+    migration: "ea0640dfb1d94396ae085c8d960727a8",
+    cascade:   ""
   },
-  contact: "Regional IM Advisor: ousmer967@npaid.org"                                    // optional: e-mail address for access requests, e.g. "im@npaid.org"
+  contact: ""                                    // optional: e-mail address for access requests, e.g. "im@npaid.org"
 };
 
 /* ---------------------------------------------------------------- shared page parts (no need to edit) */
@@ -22,7 +22,7 @@ window.SITE = {
   const S = window.SITE;
   const here = location.pathname.split("/").pop() || "index.html";
   const NAV = [["index.html", "Home"], ["get-started.html", "Get started"], ["migration.html", "Migration"],
-               ["status-cascade.html", "Status Cascade"], ["notebooks.html", "Notebooks"]];
+               ["status-cascade.html", "Status Cascade"], ["validator.html", "Validator"], ["notebooks.html", "Notebooks"]];
   const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   const standalone = (window.matchMedia && matchMedia("(display-mode: standalone), (display-mode: minimal-ui)").matches) || navigator.standalone === true;
   const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
@@ -46,7 +46,7 @@ window.SITE = {
   document.querySelectorAll("[data-notebook]").forEach(a => {
     const id = (S.notebooks || {})[a.dataset.notebook] || "";
     if (/^[0-9a-f]{32}$/i.test(id)) {
-      a.href = String(S.portal).replace(/\/+$/, "") + "/home/item.html?id=" + id; a.target = "_blank"; a.rel = "noopener";
+      a.href = String(S.portal).replace(/\/+$/, "") + "/home/notebook/notebook.html?id=" + id; a.target = "_blank"; a.rel = "noopener";   // opens the notebook itself, not its item page
     } else {
       a.removeAttribute("href"); a.classList.add("off");
       a.title = "The notebook item is not linked yet";
