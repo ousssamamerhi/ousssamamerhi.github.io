@@ -6,12 +6,12 @@ window.SITE = {
   portal: "https://npaid.maps.arcgis.com",       // ArcGIS Online organisation where the notebook items are
   tools: {
     migration: "../",                            // NPA IM Migration System (the sign-in gate at the site root)
-    cascade:   "../status-cascade/",             // AGOL Status Cascade
-    validator: "../validator/"                   // Feature Layer Validator
+    cascade:   "../status-cascade/"             // AGOL Status Cascade
+    //validator: "../validator/"                   // Feature Layer Validator
   },
   notebooks: {
     // item ID (32 characters) of each notebook in ArcGIS Online; empty = "ask for access" is shown
-    migration: "",
+    migration: "ea0640dfb1d94396ae085c8d960727a8",
     cascade:   ""
   },
   contact: ""                                    // optional: e-mail address for access requests, e.g. "im@npaid.org"
