@@ -14,7 +14,7 @@ window.SITE = {
     migration: "",
     cascade:   "ea0640dfb1d94396ae085c8d960727a8"
   },
-  contact: ""                                    // optional: e-mail address for access requests, e.g. "im@npaid.org"
+  contact: "Regional IM Advisor: ousmer967@npaid.org"                                    // optional: e-mail address for access requests, e.g. "im@npaid.org"
 };
 
 /* ---------------------------------------------------------------- shared page parts (no need to edit) */
