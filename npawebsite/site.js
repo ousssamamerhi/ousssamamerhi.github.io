@@ -11,8 +11,8 @@ window.SITE = {
   },
   notebooks: {
     // item ID (32 characters) of each notebook in ArcGIS Online; empty = "ask for access" is shown
-    migration: "ea0640dfb1d94396ae085c8d960727a8",
-    cascade:   ""
+    migration: "",
+    cascade:   "ea0640dfb1d94396ae085c8d960727a8"
   },
   contact: ""                                    // optional: e-mail address for access requests, e.g. "im@npaid.org"
 };
