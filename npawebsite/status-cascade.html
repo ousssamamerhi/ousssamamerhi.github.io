@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AGOL Status Cascade · Guide · IM Tools</title>
+<meta name="description" content="How to cascade statuses from a main layer to its related layers and tables with AGOL Status Cascade: web tool and scheduled notebook.">
+<meta name="theme-color" content="#0b6b72">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="IM Tools">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@600;700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<header id="topbar"></header>
+<div class="wrap">
+<main>
+<section class="hero">
+  <div class="kicker">Guide · 02 · Status</div>
+  <h1>AGOL Status Cascade</h1>
+  <p class="lead">When a main record matches a rule, its related records, in every related layer and table and at every level, get the values the rule sets.
+    Typical use: once IM approves a report, its devices, polygons and beneficiaries carry the same <code>report_status</code> and <code>migration_status</code>.</p>
+  <div class="actions" style="margin-top:16px"><a class="btn primary" data-tool="cascade">Open the web tool</a><a class="btn" data-notebook="cascade">Scheduled notebook in ArcGIS</a></div>
+</section>
+<div class="guide">
+<article>
+  <h2 id="main">Step 1 · Choose the main layer</h2>
+  <p>Search for the item or paste a layer address or item ID, choose the <b>main</b> layer or table (the parent of the relationships) and click <b>Use as main layer</b>.</p>
+
+  <h2 id="rules">Step 2 · Rules</h2>
+  <h3>When the main record matches</h3>
+  <p>Add conditions on any field of the main layer and link each one to the one before with <b>AND</b> or <b>OR</b>. AND is applied first, as in SQL:</p>
+  <pre>A  AND  B  OR  C        means        (A AND B) OR C</pre>
+  <p>To limit a rule to recent work, tick <b>Only main records edited in the last 7 days, by EditDate</b>: it applies around all the conditions.</p>
+  <p>The default rule:</p>
+  <pre>((report_status = 'approved_IM') AND (migration_status IN ('Sent', 'Rejected by authority', 'Submitted')))</pre>
+  <h3>What the related records get</h3>
+  <ul class="tick">
+    <li><b>this value</b>: e.g. <code>report_status</code> to <code>approved_IM</code>. Dates take <code>today</code>, <code>now</code> or <code>2026-10-21</code>; <code>NULL</code> clears a field.</li>
+    <li><b>the value of main field</b>: copies it from the main record, e.g. related <code>migration_status</code> = main <code>migration_status</code>. Empty main values are not copied.</li>
+    <li><b>only if related … is now</b>: change only related records that currently have one of these values.</li>
+    <li><b>Then also on the main record</b>: set main fields once all its related records were updated without problems.</li>
+  </ul>
+  <h3>Related layers and tables to update</h3>
+  <p>Tick the layers to update; a layer can be ticked when it has one of the fields the rules set. Unticked ones are still followed to reach the levels below. <b>Never change related records whose</b> <code>status</code> <b>is</b> <code>rejected_IM</code> protects records you want left alone.</p>
+
+  <h2 id="apply">Step 3 · Preview and apply</h2>
+  <ol class="steps">
+    <li><b>Preview</b> counts what would change in each layer, without changing anything.</li>
+    <li>Tick the confirmation and click <b>Apply</b>. Download the details CSV: old and new values of every changed record.</li>
+    <li><b>Save settings</b> and <b>Export settings file</b> to reuse the rules here or in the scheduled notebook.</li>
+  </ol>
+  <div class="note">Records that already have the values are left alone, so running it again is safe. A second run usually reports <i>0 updated</i>: that means everything is already in step.</div>
+  <p>Dates set to <code>today</code> or <code>now</code> are written only when a record changes for another reason or the date is still empty, so the original date is kept.</p>
+
+  <h2 id="control">Step 4 · Many items from a control table</h2>
+  <p>A control table lists the items to process. Every row whose <code>change</code> field is true runs the rules on that item's main layer.</p>
+  <div class="tablebox"><table>
+    <tr><th>Column</th><th>Needed</th><th>What it holds</th></tr>
+    <tr><td><code>item_id</code></td><td>yes</td><td>Item ID or layer address of the main layer.</td></tr>
+    <tr><td><code>change</code></td><td>yes</td><td>true / yes / 1 to process this row.</td></tr>
+    <tr><td><code>main_layer</code></td><td>no</td><td>Which layer of the item is the main one, by name or id.</td></tr>
+    <tr><td><code>settings_file</code></td><td>no</td><td>Item ID of an exported settings file: its rules replace the default rules for this row.</td></tr>
+    <tr><td><code>last_result</code>, <code>last_run</code></td><td>no</td><td>Written back after each live run.</td></tr>
+  </table></div>
+
+  <h2 id="speed">Large layers</h2>
+  <p>Each run reads all main records that match, 200 at a time per related layer, but writes only the records that differ. Thousands of records take seconds to a minute or two. To check only recent work, use the <i>edited in the last … days</i> option; run without it now and then to catch older changes.</p>
+
+  <h2 id="notebook">The scheduled notebook</h2>
+  <p>The same cascade without an interface, for a weekly ArcGIS Notebook task. It reads the control table and uses the rules in <code>DEFAULTS</code> or each row's settings file. See <a href="notebooks.html#cascade">Notebooks → Status Cascade</a>.</p>
+
+  <h2 id="faq">Common questions</h2>
+  <details><summary>"is one of" shows values I did not select</summary><p>Values in the list must be selected: hold Ctrl (Cmd on Mac) and click each one. The SQL box shows what will run.</p></details>
+  <details><summary>I need A AND (B OR C)</summary><p>Write it as (A AND B) OR (A AND C), or use the <i>edited in the last … days</i> option when the shared part is a date. You can also type SQL directly in the SQL box; it is kept when you save, but rebuilt if you change a condition row.</p></details>
+  <details><summary>A layer shows "Editing (Update) is not enabled"</summary><p>Turn on editing with Update in that layer's settings, or untick it.</p></details>
+</article>
+<nav id="toc"></nav>
+</div>
+</main>
+<footer>Norwegian People's Aid · Information Management · <span id="year"></span> · <a href="index.html">IM Tools home</a></footer>
+</div>
+<script src="site.js"></script>
+</body>
+</html>

@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NPA IM Migration System · Guide · IM Tools</title>
+<meta name="description" content="How to copy Survey123 records to another ArcGIS portal with the NPA IM Migration System: web tool and notebook.">
+<meta name="theme-color" content="#0b6b72">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="IM Tools">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@600;700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<header id="topbar"></header>
+<div class="wrap">
+<main>
+<section class="hero">
+  <div class="kicker">Guide · 01 · Migration</div>
+  <h1>NPA IM Migration System</h1>
+  <p class="lead">Copies records from a source layer to a target layer, often in another organisation's portal, so a report entered in NPA's
+    Survey123 does not have to be typed again in the national system.</p>
+  <div class="actions" style="margin-top:16px"><a class="btn primary" data-tool="migration">Open the web tool</a><a class="btn" data-notebook="migration">Notebook in ArcGIS</a></div>
+</section>
+<div class="guide">
+<article>
+  <h2 id="overview">What it does</h2>
+  <ul class="tick">
+    <li>Copies records and their location from a <b>source</b> (a layer, a table, or a file geodatabase) to a <b>target</b> layer.</li>
+    <li>Maps each target field to a source field or a fixed value, and translates value lists (e.g. <code>confirmed</code> → <code>CHA</code>).</li>
+    <li>Skips records already in the target, or <b>overwrites</b> them when the target says so (e.g. <i>rejected</i>).</li>
+    <li>Copies <b>attachments</b>, turns several pictures into <b>repeat records</b>, and copies <b>related tables</b> with their links.</li>
+    <li>Marks the source records as <b>Sent</b>, and brings <b>rejections</b> from the target back to the source.</li>
+  </ul>
+  <p>The web tool and the notebook do the same work and share the same <b>mapping file</b>: build the mapping on the web page, export it, and the notebook runs it unchanged.</p>
+
+  <h2 id="layers">Step 1 · Choose the layers</h2>
+  <ol class="steps">
+    <li><b>Source</b>: search <i>My ArcGIS</i>, or paste a layer address or item ID. For a <b>file geodatabase</b>, open <i>Source is a file geodatabase (FGDB)?</i>, choose the zipped <code>.gdb</code> and click <i>Upload and publish</i>: it becomes a private hosted layer in your content. Remove it from your content when the migration is finished.</li>
+    <li><b>Target</b>: the layer in your own organisation, or under <i>Another ArcGIS portal</i> (e.g. <code>https://ims.unmas.org/portal</code>). A secured server can also be reached with a token.</li>
+    <li>Click <b>Use this layer</b> on each side. Have a saved mapping file? <i>Import file</i> opens both layers and restores everything.</li>
+  </ol>
+
+  <h2 id="mapping">Step 2 · Map the fields</h2>
+  <p>Each row is a target field. The tool suggests matching source fields (marked <i>Suggested</i>) and checks every row:</p>
+  <div class="tablebox"><table>
+    <tr><th>Check</th><th>Meaning</th></tr>
+    <tr><td><b>Ready</b></td><td>Types fit.</td></tr>
+    <tr><td><b>Check</b></td><td>It will work for most records; read the note (e.g. longer text will be rejected).</td></tr>
+    <tr><td><b>Fix</b></td><td>The run will not start until this row is fixed (e.g. a required field is not mapped).</td></tr>
+  </table></div>
+  <p><b>Map values</b> appears on fields with a value list. Choose a target code for each source value, and a rule for <i>any other value</i>: reject the record, leave it empty, use one code, or keep it as it is.</p>
+
+  <h2 id="rules">Step 3 · Set the rules</h2>
+  <h3>Which source records to copy</h3>
+  <p>Add conditions such as <code>report_status equals approved_IM</code> and <code>funding_type equals UNMAS</code>. <i>Count matching records</i> shows how many will be read.</p>
+  <h3>Records already in the target</h3>
+  <p>Choose the fields that identify the same record on both sides, for example <b>target <code>tmp_globalid</code> = source <code>globalid</code></b>. Matching records are skipped. <i>List duplicates in the target</i> downloads extra copies as a CSV without changing anything.</p>
+  <h3>Overwrite corrected records</h3>
+  <p>Tick <i>Overwrite target records when this target field has this value</i>, e.g. <code>status = rejected</code>. Optionally replace their attachments and set a field afterwards (e.g. <code>status = resubmitted</code>).</p>
+  <h3>Attachments and pictures into a repeat</h3>
+  <p>Attachments are copied with each record; <i>Scan the source attachments</i> lets you untick questions (e.g. signatures) or file types. <i>Pictures into a repeat</i> turns several photos of one question into one repeat record per photo in the target, each with its picture.</p>
+  <h3>Related tables</h3>
+  <p>Add a related table (a Survey123 repeat, or a table linked by <code>parentglobalid</code>) with its own field mapping. The link field in the target is set to the key of the <b>new</b> parent. When a parent is overwritten, its related records are overwritten in place, replaced, or left as they are.</p>
+  <div class="note warn">Replacing repeat or related records needs <b>delete</b> rights on the target. Without them, choose <i>overwritten in place</i> (related tables) and untick <i>replace its repeat records too</i>; the tool then skips rather than duplicates.</div>
+  <h3>Mark the source as sent</h3>
+  <p>Tick <i>After appending, update the copied records in the source layer</i>, e.g. <code>migration_status → Sent</code>. Only records the target accepted are marked, and a parent is held back if one of its related records failed. For a joined view, the change is written to its main layer.</p>
+  <h3>Rejections from the target</h3>
+  <p>When the authority sets a record to <i>Rejected</i> in its layer, <i>Get rejections</i> sets the source record to e.g. <code>Rejected by authority</code> and can copy the authority's comment. Only records still <i>Sent</i> are changed, so corrected ones are left alone. Tick <i>automatically at the start of every Preview and Append</i> to do it every run.</p>
+
+  <h2 id="run">Step 4 · Preview and append</h2>
+  <ol class="steps">
+    <li><b>Save mapping + settings</b> and <b>Export file</b>.</li>
+    <li><b>Preview (no changes)</b>: counts, first records as they would be written, rejected records and why.</li>
+    <li>Tick the backup confirmation, then <b>Append to target</b>.</li>
+    <li>Download the <b>report</b> (rejected and failed records), the <b>run log</b> and the <b>record log</b> (one line per record: source and target IDs, what happened).</li>
+  </ol>
+
+  <h2 id="cycle">The correction cycle</h2>
+  <ol class="steps">
+    <li>IM approves → the record is migrated → source becomes <i>Sent</i>.</li>
+    <li>The authority rejects it → <i>Get rejections</i> → source becomes <i>Rejected by authority</i>, with the comment.</li>
+    <li>The team corrects it and sets it back to <i>Submitted</i>; IM approves again.</li>
+    <li>The next run overwrites the target record (and its related records) and marks it <i>Sent</i> again.</li>
+  </ol>
+
+  <h2 id="notebook">The notebook version</h2>
+  <p>Use the notebook for large runs, for sources a browser cannot reach, or to run on a schedule. Load a mapping file exported from the web page, run once in preview, then append. See <a href="notebooks.html#migration">Notebooks → Migration</a>.</p>
+
+  <h2 id="faq">Common questions</h2>
+  <details><summary>The other portal refuses to connect</summary><p>Its administrator must add this site to the portal's allowed origins. Use <i>Copy the request for the portal administrator</i>, or connect with a token meanwhile.</p></details>
+  <details><summary>Records are rejected before sending</summary><p>Download the report: each line names the field and the reason, e.g. a value not in the target list or text too long. Fix it in <i>Map values</i> or at the source.</p></details>
+  <details><summary>Source records are not marked Sent</summary><p>You need edit rights on the source layer. If it is a view, tick <i>The source is a joined view</i> and point to its main layer. The run log shows the server's reason.</p></details>
+  <details><summary>Can the source be KoboToolbox?</summary><p>Export the Kobo data (XLS, XML values and headers, without group names) and publish it as a hosted layer; then use it as the source with <code>_uuid</code> as the match key and the repeat sheets as related tables linked by <code>_index</code> / <code>_parent_index</code>.</p></details>
+</article>
+<nav id="toc"></nav>
+</div>
+</main>
+<footer>Norwegian People's Aid · Information Management · <span id="year"></span> · <a href="index.html">IM Tools home</a></footer>
+</div>
+<script src="site.js"></script>
+</body>
+</html>

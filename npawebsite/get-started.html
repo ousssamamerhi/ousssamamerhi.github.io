@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Get started · IM Tools</title>
+<meta name="description" content="Sign in, install the app and get access to the NPA IM tools and notebooks.">
+<meta name="theme-color" content="#0b6b72">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="IM Tools">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@600;700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<header id="topbar"></header>
+<div class="wrap">
+<main>
+<section class="hero">
+  <div class="kicker">Get started</div>
+  <h1>Sign in, install, get access</h1>
+  <p class="lead">The tools run in your browser and talk straight to ArcGIS with your own account. Nothing is stored on this website:
+    no passwords, no data.</p>
+</section>
+<div class="guide">
+<article>
+  <h2 id="accounts">The account you need</h2>
+  <p>Every tool signs you in with <b>your own ArcGIS account</b> and can only read and change the layers that account can open.</p>
+  <div class="tablebox"><table>
+    <tr><th>You have</th><th>How you sign in</th></tr>
+    <tr><td>An ArcGIS Online username and password</td><td>Click <b>Sign in</b> and use the ArcGIS sign-in page.</td></tr>
+    <tr><td>An organisation e-mail login (NPA "Enterprise login", SSO)</td><td>Use <i>Your organisation's address</i>, e.g. <code>npaid.maps.arcgis.com</code>, so the sign-in page offers your organisation's button.</td></tr>
+    <tr><td>An ArcGIS Enterprise portal (e.g. a national authority's)</td><td>Choose <b>ArcGIS Enterprise</b> and enter the portal address. If the portal has registered the app, its own sign-in page opens; otherwise type the username and password.</td></tr>
+  </table></div>
+  <div class="note">Rights come from ArcGIS, not from these tools. To update a layer you need edit rights on it; to delete records (only some options do) you need delete rights.</div>
+
+  <h2 id="install">Install as an app</h2>
+  <p>IM Tools can be installed on a computer or phone, with its own icon and window.</p>
+  <div class="two">
+    <div class="box"><h3>Windows · Mac · Android</h3><p class="muted">In Chrome or Edge, open this site and click <b>Install</b> in the green bar on the home page, or the install icon in the address bar. On Android: <b>⋮ → Install app</b>.</p></div>
+    <div class="box"><h3>iPhone · iPad · Mac Safari</h3><p class="muted">iPhone/iPad: in Safari tap <b>Share → Add to Home Screen</b>. Mac Safari: <b>File → Add to Dock</b>.</p></div>
+  </div>
+  <p>Press and hold (or right-click) the app icon for shortcuts straight to each tool. The app always loads the latest version of the tools.</p>
+
+  <h2 id="other-portal">Working with another organisation's portal</h2>
+  <p>The Migration System can write to a layer in another portal, such as a national mine action authority's ArcGIS Enterprise. That portal must allow requests from this website. If connecting fails, the tool tells you why and has a button <b>Copy the request for the portal administrator</b>: an e-mail asking them to add this site's address to the portal's allowed origins and, for organisation logins, to register the app.</p>
+  <p>Until that is done you can still connect with a <b>token</b>: generate one on the portal's <i>Generate Token</i> page and paste it under <i>Secured server? Use a token</i>.</p>
+
+  <h2 id="notebooks">Access to the notebooks</h2>
+  <p>The notebooks are ArcGIS Online items, shared only with the people who need them. The <b>Open in ArcGIS</b> buttons work once the item is shared with you. Ask the IM team for access.</p>
+
+  <h2 id="safety">Before the first real run</h2>
+  <ol class="steps">
+    <li><b>Test on a copy.</b> Every tool has a <i>Preview</i> or <i>dry run</i> that changes nothing. Read it first.</li>
+    <li><b>Keep a backup</b> of the target layer (export or a copy) before appending or overwriting for the first time.</li>
+    <li><b>Save your settings</b> and export them as a file, so the same mapping or rules can be loaded again or run in the notebook.</li>
+    <li><b>Download the logs</b> after each run: what happened to every record is listed there.</li>
+  </ol>
+</article>
+<nav id="toc"></nav>
+</div>
+</main>
+<footer>Norwegian People's Aid · Information Management · <span id="year"></span> · <a href="index.html">IM Tools home</a></footer>
+</div>
+<script src="site.js"></script>
+</body>
+</html>
