@@ -22,7 +22,7 @@ window.SITE = {
   const S = window.SITE;
   const here = location.pathname.split("/").pop() || "index.html";
   const NAV = [["index.html", "Home"], ["get-started.html", "Get started"], ["migration.html", "Migration"],
-               ["status-cascade.html", "Status Cascade"], ["validator.html", "Validator"], ["notebooks.html", "Notebooks"]];
+               ["status-cascade.html", "Status Cascade"], ["notebooks.html", "Notebooks"]];
   const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   const standalone = (window.matchMedia && matchMedia("(display-mode: standalone), (display-mode: minimal-ui)").matches) || navigator.standalone === true;
   const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
