@@ -1,0 +1,914 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CMR spot task analysis</title>
+<script>
+  // ▼▼ Your portals (same settings as Status Cascade). Each one needs the Client ID of an app registered ON THAT portal. ▼▼
+  //    Leave clientId empty to sign in to that portal with username + password instead.
+  window.APP_CONFIG = {
+    portals: [
+      { name: "ArcGIS Online",     url: "https://www.arcgis.com",       clientId: "kvsBqVn3Nu1XHpvw" },
+      { name: "ArcGIS Enterprise", url: "https://ims.unmas.org/portal", clientId: "" }
+    ]
+  };
+</script>
+<link rel="icon" type="image/png" href="../npawebsite/favicon-32.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root{color-scheme:light;
+--g:#0b6b72;--g1:#0b6b72;--page:#f3f6f7;
+--bg:#ffffff;--panel:#eaf0f2;--soft:#e1f0f0;--line:#d8e0e4;--ink:#16232a;--mute:#56666f;
+--red:#b0271f;--amb:#9a6200;--brn:#7b5a46;--oth:#66716b;--warnbg:#fbf0d9;
+--fd:"Barlow Semi Condensed","Arial Narrow",Arial,sans-serif;--fb:"IBM Plex Sans",system-ui,"Segoe UI",Arial,sans-serif}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{background:var(--page);color:var(--ink);font:15px/1.5 var(--fb);margin:0;overflow-x:clip}
+.band{padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.in{max-width:1280px;margin:0 auto}
+header{border-bottom:2px solid var(--ink);padding-top:22px}
+h1,h2,h3{font-family:var(--fd)}
+.top{display:flex;flex-wrap:wrap;gap:10px 28px;align-items:center;justify-content:space-between;color:var(--mute);font-size:14px}
+.top b{color:var(--g);font:700 19px var(--fd)}
+h1{font-size:clamp(26px,3.4vw,40px);line-height:1.08;margin:18px 0 6px;font-weight:700}
+.sub{color:var(--mute);max-width:760px;margin:0 0 18px}
+nav{display:flex;gap:4px;overflow-x:auto}
+nav button{background:transparent;color:var(--mute);border:0;border-bottom:4px solid transparent;font:600 15px var(--fb);padding:12px 16px;min-height:44px;cursor:pointer;white-space:nowrap}
+nav button[aria-selected=true]{color:var(--g);border-bottom-color:var(--g)}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid #0b6b72;outline-offset:2px}
+main{padding-block:24px 56px}
+h2{font-size:22px;margin:0 0 12px;color:var(--g1)}
+h3{font-size:17px;margin:22px 0 8px}
+p{margin:0 0 10px}
+.mute{color:var(--mute);font-size:13px}
+.bad{color:#B3261E}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:16px}
+.btn{display:inline-flex;align-items:center;justify-content:center;background:var(--g);color:#fff;border:0;border-radius:6px;padding:10px 16px;min-height:44px;font:600 14px var(--fb);cursor:pointer}
+.btn.alt{background:var(--bg);color:var(--g1);border:1.5px solid var(--g1)}
+.btn.sm{min-height:36px;padding:6px 12px;font-size:13px}
+.btn:disabled{opacity:.5;cursor:default}
+label.file{position:relative;overflow:hidden}
+label.file input{position:absolute;inset:0;opacity:0;cursor:pointer}
+label.file:focus-within{outline:3px solid #0b6b72;outline-offset:2px}
+.src{border:1px solid var(--line);border-radius:8px;padding:16px;margin-bottom:16px}
+.src .hd{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;margin-bottom:12px}
+.src h2{font-size:18px;margin:0}
+.src details{margin:10px 0 0;padding:10px 14px}
+.portals{display:flex;flex-wrap:wrap;gap:10px}
+.portals .btn{flex-direction:column;line-height:1.3;padding:10px 20px}
+.portals small{font-weight:400;opacity:.85}
+.fg{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin-top:12px;align-items:end}
+.fg label{display:grid;gap:4px;font-size:13px;font-weight:600}
+.fg .wide{grid-column:1/-1}
+.go{display:flex;gap:8px}.go>input{flex:1}
+.stat{margin:12px 0 0;font-size:14px}
+.note{background:var(--warnbg);border-radius:6px;padding:10px 12px;margin-bottom:16px;font-size:14px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:8px;overflow:hidden;margin-bottom:18px}
+.kpi{background:var(--bg);padding:12px 14px}
+.kpi b{display:block;font-size:28px;line-height:1.1}
+.kpi span{font-size:13px;color:var(--mute)}
+.kpi i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:1px}
+.types{border:1px solid var(--line);border-radius:8px;padding:12px 14px;margin-bottom:18px}
+.types h3{margin:0 0 8px;font-size:15px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{display:inline-flex;align-items:center;gap:6px;border:1.5px solid var(--line);border-radius:20px;padding:6px 12px;min-height:38px;font-size:14px;cursor:pointer;background:var(--bg);user-select:none}
+.chip input{width:18px;height:18px;accent-color:#0b6b72;margin:0}
+.chip:has(input:checked){border-color:var(--g1);background:var(--soft)}
+.chip small{color:var(--mute)}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:18px;align-items:start}
+@media(max-width:980px){.grid{grid-template-columns:minmax(0,1fr)}}
+.mapbox{position:relative;z-index:0;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--bg)}
+.mtools{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line);font-size:14px}
+.seg{display:inline-flex;border:1.5px solid var(--g1);border-radius:6px;overflow:hidden}
+.seg button{border:0;background:var(--bg);color:var(--g1);font:600 13px var(--fb);padding:8px 14px;min-height:38px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--g);color:#fff}
+.mtools label{display:inline-flex;align-items:center;gap:6px}
+.mtools input[type=checkbox]{width:18px;height:18px;accent-color:#0b6b72}
+#map{width:100%;height:min(64vh,580px);background:#eaf0f2}
+.leaflet-container{font:13px var(--fb)}
+.mk{background:none;border:0}
+.halbl{background:none;border:0}.halbl span{display:inline-block;background:rgba(22,35,42,.88);color:#fff;font:700 12px var(--fb);padding:2px 7px;border-radius:4px;white-space:nowrap}
+.warn{display:none;padding:10px 12px;background:var(--warnbg);border-bottom:1px solid var(--line);font-size:14px}
+.warn.on{display:block}
+.ovr{display:none;padding:10px 12px;border-bottom:1px solid var(--line);font-size:13px;gap:8px 12px;flex-wrap:wrap;align-items:center}
+.ovr.on{display:flex}
+.ovr input[type=number]{width:120px;font-size:16px;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;padding:10px 12px;border-top:1px solid var(--line);font-size:13px}
+.legend svg{vertical-align:-3px;margin-right:5px}
+.panel{background:var(--panel);border-radius:8px;padding:16px}
+.set{display:grid;gap:12px}
+.set label{display:grid;gap:4px;font-size:13px;font-weight:600}
+.set output{font-weight:700;color:var(--g1)}
+input[type=range]{width:100%;accent-color:#0b6b72;min-height:28px}
+.chk{display:flex!important;align-items:flex-start;gap:8px!important;font-weight:400!important;font-size:14px!important}
+.chk input{width:20px;height:20px;accent-color:#0b6b72;flex:none;margin:0}
+select,input[type=search],input[type=text],input[type=url],input[type=password],textarea{font:16px var(--fb);color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px 10px;min-height:40px;max-width:100%;width:100%}
+.bar select,.bar input[type=search]{width:auto}.bar input[type=search]{flex:0 1 340px}
+td select,td input[type=text]{font-size:14px;min-height:34px;padding:4px 6px}
+.has{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:10px;max-height:620px;overflow:auto}
+.ha{background:var(--bg);border:1px solid var(--line);border-left:5px solid var(--red);border-radius:6px;padding:10px 12px;cursor:pointer}
+.ha.acc{border-left-color:var(--g)}.ha.rej{border-left-color:var(--oth);opacity:.8}.ha.sel{outline:2px solid var(--g1)}
+.ha h4{margin:0;font-size:15px;display:flex;justify-content:space-between;gap:8px}
+.ha .ty{display:block;font-size:13px;color:var(--g1);font-weight:700;margin-top:2px}
+.ha .st{font-size:12px;font-weight:700;padding:2px 8px;border-radius:10px;background:var(--panel);height:fit-content}
+.ha p{font-size:13px;margin:4px 0 8px;color:var(--mute)}
+.ha .ol{font-size:13px;background:var(--warnbg);border-radius:4px;padding:6px 8px;margin:0 0 8px}
+.ha .hz{font-size:13px;margin:0 0 8px;overflow-wrap:anywhere}
+.ha .row{display:flex;gap:6px;flex-wrap:wrap}
+.ha textarea{min-height:44px;margin-top:8px;font-size:14px}
+.ha .hid{display:grid;gap:4px;font-size:13px;font-weight:600;margin-bottom:8px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th{background:var(--panel);color:var(--mute);border-bottom:1px solid var(--line);text-align:left;padding:8px 10px;font-weight:700;white-space:nowrap}
+td{padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
+tbody td{background:var(--bg)}tbody tr:nth-child(even) td{background:#f8fafb}
+tr.hl td{background:#fff4cf!important}
+.cn table{font-size:13px;margin-top:6px}.cn td{padding:3px 6px;font-variant-numeric:tabular-nums}
+.tag{display:inline-block;font-size:12px;font-weight:700;padding:3px 8px;border-radius:10px;color:#fff;white-space:nowrap}
+.t-cand{background:var(--red)}.t-rev{background:var(--amb)}.t-mov{background:var(--brn)}.t-con{background:#365a8c}.t-fin{background:#0b6b72}.t-oth{background:var(--oth)}
+details{border:1px solid var(--line);border-radius:8px;padding:12px 16px;margin:18px 0}
+summary{cursor:pointer;font-weight:700;color:var(--g1);min-height:28px}
+.ha .cn{margin:0 0 8px;padding:6px 10px}.ha .cn summary{font-size:13px;min-height:0}
+.maps{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin:12px 0}
+.maps label{display:grid;gap:4px;font-size:13px;font-weight:600}
+.vm{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:18px}
+.vm td:first-child{overflow-wrap:anywhere}
+.src,.types,details,.phase,.kpis{background:var(--bg)}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#16232a;color:#fff;padding:10px 18px;border-radius:6px;font-size:14px;z-index:999;max-width:calc(100vw - 32px)}
+.phase{display:grid;grid-template-columns:150px minmax(0,1fr);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.phase>.who{background:var(--g);color:#fff;padding:16px;font-weight:700}
+.phase>.who small{display:block;font-weight:400;color:#e1f0f0;margin-top:4px;font-size:13px}
+.phase>.body{padding:16px;display:grid;gap:10px}
+.step{border:1.5px solid var(--g1);border-radius:8px;padding:10px 14px;background:var(--panel)}
+.step b{color:var(--g1)}
+.dec{border:2px dashed var(--amb);border-radius:8px;padding:10px 14px;font-weight:700;background:var(--warnbg)}
+.dec::before{content:"◆ ";color:var(--amb)}
+.arrow{text-align:center;color:var(--g1);font-size:20px;line-height:1;margin:6px 0}
+.br{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.out{border-radius:8px;padding:10px 12px;font-size:14px;border:1px solid var(--line)}
+.out strong{display:block;margin-bottom:2px}
+.out.r{border-top:5px solid var(--red)}.out.a{border-top:5px solid var(--amb)}.out.b{border-top:5px solid var(--brn)}.out.g{border-top:5px solid #0b6b72}.out.o{border-top:5px solid var(--oth)}
+.rule{font-size:13px;color:var(--mute)}
+.gl{max-width:860px}
+.gl h3{color:var(--g1);font-size:18px;margin-top:30px}
+.gl ol,.gl ul{padding-left:22px;margin:0 0 12px}.gl li{margin-bottom:6px}
+.toc{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;margin-bottom:8px}
+.toc a{flex:none;color:var(--g1);font-size:14px;border:1px solid var(--line);border-radius:16px;padding:6px 12px;text-decoration:none}
+.lead{font-size:17px;border-left:5px solid #0b6b72;padding:4px 0 4px 16px;margin:8px 0 18px}
+code{background:var(--panel);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+@media(max-width:640px){.phase{grid-template-columns:minmax(0,1fr)}
+table{font-size:13px}.stack thead{display:none}.stack tr{display:block;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:block;border:0;padding:3px 0;background:none!important}}
+</style>
+</head>
+<body>
+<header class="band"><div class="in">
+ <div class="top"><b>Norwegian People's Aid</b><span>NPA Syria · Operations</span></div>
+ <h1>CMR spot task analysis</h1>
+ <p class="sub">Every cluster munition remnant is recorded as a spot task in the field. This tool finds the submunitions still in their original location and groups them, type by type, into proposed hazardous areas for desktop review.</p>
+ <nav role="tablist">
+  <button role="tab" aria-selected="true" data-v="analysis">Analysis</button>
+  <button role="tab" aria-selected="false" data-v="process">Process map</button>
+  <button role="tab" aria-selected="false" data-v="guidelines">Guidelines</button>
+ </nav>
+</div></header>
+
+<main class="band"><div class="in">
+<section id="v-analysis">
+
+ <div class="src">
+  <div class="hd"><h2>Records to analyse</h2>
+   <span class="seg" role="group" aria-label="Data source"><button id="sAgol" aria-pressed="true">ArcGIS layer</button><button id="sFile" aria-pressed="false">File</button></span></div>
+
+  <div id="pAgol">
+   <div id="siOut">
+    <p>Sign in with your ArcGIS account to list your layers. A public layer can be opened below without signing in.</p>
+    <div class="portals" id="siBtns"></div>
+    <details id="siOther"><summary>Another organisation or Enterprise portal</summary>
+     <div class="fg">
+      <label>ArcGIS Online organisation short name<span class="go"><input type="text" id="siOrg" placeholder="e.g. npaid"><button class="btn sm" id="siOrgGo">Sign in</button></span></label>
+     </div>
+     <div class="fg">
+      <label>Enterprise portal address<input type="url" id="siUrl" placeholder="https://yourserver/portal"></label>
+      <label>Client ID registered on that portal<input type="text" id="siCid"></label>
+      <span><button class="btn sm" id="siGo">Sign in with ArcGIS</button></span>
+     </div>
+     <p class="mute" style="margin-top:10px">The app on each portal must list this page as a redirect URL: <code id="siRed"></code></p>
+    </details>
+    <details id="siPw"><summary>Username and password</summary>
+     <p class="mute" style="margin-top:8px">For portals without a Client ID. The password goes only to the portal and is not stored. Organisation email logins cannot be used here.</p>
+     <form class="fg" id="pwForm">
+      <label>Portal address<input type="url" id="pwUrl" placeholder="https://yourserver/portal"></label>
+      <label>Username<input type="text" id="pwUser" autocomplete="username"></label>
+      <label>Password<input type="password" id="pwPass" autocomplete="current-password"></label>
+      <span><button class="btn sm">Sign in</button></span>
+     </form>
+    </details>
+   </div>
+   <div id="siIn" hidden>
+    <div class="bar" style="margin:0"><span id="who"></span><button class="btn sm alt" id="signout">Sign out / switch portal</button></div>
+    <div class="fg">
+     <label>Look in<select id="scope"><option value="mine_shared">My items and my groups</option><option value="mine">My items</option><option value="org">My organisation</option><option value="all">Everything I can open</option></select></label>
+     <label>Title or tag<span class="go"><input type="text" id="itemQ" placeholder="Leave empty to list all"><button class="btn sm" id="itemGo">Search</button></span></label>
+     <label>Feature layer item<select id="items"><option value="">Search first</option></select></label>
+    </div>
+   </div>
+   <div class="fg">
+    <label class="wide">Or paste a layer address or item ID<span class="go"><input type="text" id="direct" placeholder="https://…/FeatureServer/0"><button class="btn sm alt" id="directGo">Open</button></span></label>
+   </div>
+   <div id="pick" hidden>
+    <div class="fg">
+     <label>Layer or table<select id="subs"></select></label>
+     <label>Join related records<select id="rels"></select></label>
+     <label>Only records where<select id="fField"></select></label>
+     <label id="fValL">is<input type="text" id="fVal" list="fVals"><datalist id="fVals"></datalist></label>
+    </div>
+    <details><summary>Advanced filter (SQL)</summary><input type="text" id="where" style="margin-top:8px" aria-label="SQL filter" placeholder="e.g. CreationDate >= DATE '2026-10-01'"></details>
+    <div class="bar" style="margin:14px 0 0"><button class="btn" id="loadGo">Load records</button><button class="btn alt" id="refresh" hidden>Refresh from ArcGIS</button></div>
+   </div>
+   <p class="stat" id="stat" role="status" hidden></p>
+  </div>
+
+  <div id="pFile" hidden>
+   <p>Load a Survey123 or KoBo export.</p>
+   <label class="btn file">Choose file (.csv, .xlsx)<input id="file" type="file" accept=".csv,.xlsx,.xls,.txt"></label>
+  </div>
+ </div>
+
+ <p class="note" id="srcNote"></p>
+ <div class="bar">
+  <button class="btn alt" id="exCsv">Export CSV</button><button class="btn alt" id="exKml">Export KML</button><button class="btn alt" id="exGeo">Export GeoJSON</button>
+  <button class="btn sm alt" id="revClear" hidden>Clear saved decisions for this layer</button>
+ </div>
+ <div class="kpis" id="kpis"></div>
+
+ <div class="types">
+  <h3>Submunition types shown</h3>
+  <div class="chips" id="tchips"></div>
+  <div class="chips" style="margin-top:8px">
+   <label class="chip"><input type="checkbox" id="shCF" checked>Containers and tail fins</label>
+   <label class="chip"><input type="checkbox" id="shOth">Not CMR</label>
+  </div>
+ </div>
+
+ <div class="grid">
+  <div>
+   <div class="mapbox">
+    <div class="mtools">
+     <span class="seg" role="group" aria-label="Base map"><button id="bPlain" aria-pressed="false">Plain</button><button id="bSat" aria-pressed="true">Satellite</button></span>
+     <label><input type="checkbox" id="lbls"> Place names</label>
+     <label class="btn sm alt file">Own image…<input id="ovFile" type="file" accept="image/png,image/jpeg,.pgw,.jgw,.pngw,.jpgw,.wld,.tfw" multiple></label>
+    </div>
+    <div class="warn" id="satWarn">Satellite images could not load. Check the internet connection, or add your own georeferenced image with "Own image…".</div>
+    <div class="ovr" id="ovr">
+     <label><input type="checkbox" id="ovOn" checked> Own image</label>
+     <label>Opacity <input type="range" id="ovOp" min="0" max="100" value="85" style="width:120px"></label>
+     <span id="ovBounds"></span>
+     <button class="btn sm alt" id="ovDel">Remove</button>
+    </div>
+    <div id="map" role="region" aria-label="Map of CMR finds and proposed hazardous areas"></div>
+    <div class="legend" id="legend"></div>
+   </div>
+   <p class="mute" style="margin-top:8px">Own image: a PNG or JPG exported from QGIS with its world file (.pgw / .jgw, WGS84), or an image you enter the corner coordinates for.</p>
+  </div>
+  <aside class="panel">
+   <h2 style="font-size:18px">Grouping</h2>
+   <div class="set">
+    <label for="dist">Grouping distance <output id="distO"></output><input type="range" id="dist" min="10" max="500" step="10"></label>
+    <label for="buf">HA buffer around outer items <output id="bufO"></output><input type="range" id="buf" min="0" max="200" step="5"></label>
+    <label for="minn">Minimum in-situ items per proposed HA <output id="minO"></output><input type="range" id="minn" min="1" max="10" step="1"></label>
+    <label for="shape">HA shape<select id="shape"><option value="sq">Square (N–S / E–W)</option><option value="rect">Rectangle (N–S / E–W)</option><option value="rot">Rectangle turned to fit the strike</option></select></label>
+    <label for="rnd">Round sides up to<select id="rnd"><option value="1">1 m</option><option value="5">5 m</option><option value="10">10 m</option><option value="25">25 m</option></select></label>
+    <label class="chk"><input type="checkbox" id="sepT"> Keep each submunition type in its own HA</label>
+    <label class="chk"><input type="checkbox" id="mrg"> Merge areas of different types that overlap (overlapping strikes)</label>
+    <label class="chk"><input type="checkbox" id="incUnk"> Include "unknown if moved" items in grouping</label>
+   </div>
+   <ul class="has" id="has"></ul>
+  </aside>
+ </div>
+
+ <details id="mapDet">
+  <summary>Column, answer and type mapping</summary>
+  <p class="mute" style="margin-top:8px">The tool guesses which columns hold what. Check the moved answers: a "Yes" to "Was it moved?" means moved, but a "Yes" to "Is it in its original location?" means in situ. Edit the type group to merge spellings of the same type (e.g. "AO-2.5RT" and "AO 2.5 RT").</p>
+  <div class="maps" id="cols"></div>
+  <div class="vm">
+   <div><h3>Item answers → category</h3><div class="scroll"><table id="vmT"></table></div></div>
+   <div><h3>Moved answers → status</h3><div class="scroll"><table id="vmL"></table></div></div>
+   <div><h3>Munition type → type group</h3><div class="scroll"><table id="vmY"></table></div></div>
+  </div>
+ </details>
+
+ <h2 style="margin-top:26px">Records</h2>
+ <div class="bar">
+  <input type="search" id="q" placeholder="Search ID, hazard ID, item, type, notes" aria-label="Search records">
+  <select id="flt" aria-label="Filter by result"><option value="">All results</option><option value="cand">HA candidates</option><option value="rev">Flagged for review</option><option value="mov">Submunition moved</option><option value="con">Containers</option><option value="fin">Tail fins</option><option value="oth">Not CMR</option></select>
+  <span class="mute" id="cnt"></span>
+ </div>
+ <div class="scroll"><table class="stack" id="recs"><thead><tr><th>ID</th><th>Hazard ID</th><th>Item (as recorded)</th><th>Type</th><th>Category</th><th>Moved?</th><th>Desktop result</th><th>Proposed HA</th></tr></thead><tbody></tbody></table></div>
+</section>
+
+<section id="v-process" hidden>
+ <h2>Process map</h2>
+ <p class="lead">No hazardous areas are drawn in the field. Every CMR find is a spot task; hazardous areas are decided afterwards, at a desk, from in-situ submunitions grouped by type.</p>
+ <div class="phase"><div class="who">1 · Field<small>Survey / EOD team</small></div><div class="body">
+  <div class="step"><b>1.1</b> CMR item found or reported during NTS / HA survey. Record position, photos of markings, model and quantity.</div>
+  <div class="dec">What is the item?</div>
+  <div class="br">
+   <div class="out g"><strong>Container / dispenser</strong>Spot task. No HA.</div>
+   <div class="out g"><strong>Tail fin / stabiliser</strong>Spot task. No HA.</div>
+   <div class="out r"><strong>Submunition</strong>Record the model, then go to 1.2</div>
+   <div class="out o"><strong>Other EO (not CMR)</strong>Normal EOD / NTS procedure. Outside this process.</div>
+  </div>
+  <div class="step"><b>1.2</b> Ask the informant: <em>Is this where you found it, or was it moved here?</em></div>
+  <div class="br">
+   <div class="out b"><strong>Moved</strong>Spot task. Not an HA indicator.</div>
+   <div class="out a"><strong>Don't know</strong>Spot task + flag for review.</div>
+   <div class="out r"><strong>Original location</strong>Spot task + HA candidate.</div>
+  </div>
+  <p class="rule">Every outcome above is recorded as a spot task. The flag only tells the desk which items to look at.</p>
+ </div></div>
+ <div class="arrow">▼</div>
+ <div class="phase"><div class="who">2 · Records<small>Team leader, IM</small></div><div class="body">
+  <div class="step"><b>2.1</b> Submit the Survey123 / KoBo form with: item category, hazard ID, submunition model, moved answer, coordinates, quantity, photos, informant notes.</div>
+  <div class="step"><b>2.2</b> IM checks the record is complete and the spot task is entered. No HA polygon is created at this stage.</div>
+ </div></div>
+ <div class="arrow">▼</div>
+ <div class="phase"><div class="who">3 · Desktop analysis<small>Operations / GIS</small></div><div class="body">
+  <div class="step"><b>3.1</b> Load the records from the ArcGIS layer (or an export file). Check column, answer and type mapping; merge different spellings of the same type.</div>
+  <div class="step"><b>3.2</b> Review every record flagged "unknown if moved", and every "Unidentified" type. Re-contact the team leader or check photos; update where possible.</div>
+  <div class="step"><b>3.3</b> Set the grouping distance and buffer. The tool groups in-situ submunitions <b>of the same type</b> and draws a square or rectangular proposed HA round each group, with corner coordinates for marking.</div>
+  <div class="dec">Do areas of different types overlap?</div>
+  <div class="br">
+   <div class="out g"><strong>No</strong>Keep separate HAs, one per type / strike.</div>
+   <div class="out a"><strong>Yes</strong>Check for overlapping strikes (dates, direction, imagery). Merge only if the evidence supports it, and record why.</div>
+  </div>
+  <div class="step"><b>3.4</b> Switch on satellite imagery and check each proposed HA against strike pattern, terrain, buildings, land use and nearby containers and tail fins.</div>
+  <div class="dec">Is a hazardous area justified?</div>
+  <div class="br">
+   <div class="out r"><strong>Yes: accept</strong>Confirm the square / rectangle, mark its corners and submit the SHA / CHA to SNMAC.</div>
+   <div class="out o"><strong>No: reject</strong>Items stay as spot tasks. Record the reason.</div>
+   <div class="out a"><strong>Not sure: hold</strong>Task a re-visit or technical survey before deciding.</div>
+  </div>
+ </div></div>
+ <div class="arrow">▼</div>
+ <div class="phase"><div class="who">4 · Approval<small>Operations Manager</small></div><div class="body">
+  <div class="step"><b>4.1</b> QA the decisions and reasons, including any merged types. Approve accepted HAs for submission to SNMAC through IM.</div>
+  <div class="step"><b>4.2</b> IM registers each accepted HA, records its new hazard ID in the tool, and links it to the source spot task hazard IDs listed on the HA. Rejected groups stay as spot tasks only.</div>
+ </div></div>
+</section>
+
+<section id="v-guidelines" hidden class="gl">
+ <h2>Guidelines: CMR spot tasks and hazardous areas</h2>
+ <p class="lead">Record every cluster munition remnant as a spot task. Only a submunition confirmed in its original location can contribute to a hazardous area, areas are formed one submunition type at a time, and the decision is made at the desk, not in the field.</p>
+ <div class="toc"><a href="#g1">Scope</a><a href="#g2">Definitions</a><a href="#g3">Field rules</a><a href="#g4">Informant questions</a><a href="#g5">What to record</a><a href="#g6">Desktop analysis</a><a href="#g7">Grouping and types</a><a href="#g8">Decisions</a><a href="#g9">Roles</a></div>
+ <h3 id="g1">1. Purpose and scope</h3>
+ <p>These guidelines set out how NPA Syria survey and EOD teams record cluster munition remnants (CMR), and how Operations decides whether a hazardous area (HA) is needed. They apply to all CMR found or reported during non-technical survey, HA survey and EOD spot tasks. Work must also follow the 232 SOP, IMAS and SNMAS; where they differ, the SOP and SNMAS take precedence.</p>
+ <h3 id="g2">2. Definitions</h3>
+ <div class="scroll"><table class="stack"><thead><tr><th>Term</th><th>Meaning in this process</th></tr></thead><tbody>
+  <tr><td><b>Submunition</b></td><td>Any explosive submunition or bomblet from a cluster munition, live or of unknown state. The only item category that can indicate an HA.</td></tr>
+  <tr><td><b>Submunition type</b></td><td>The model of submunition (e.g. AO-2.5RT, ShOAB-0.5, PTAB-2.5M, BLU-97). Each type normally comes from a different strike.</td></tr>
+  <tr><td><b>Container</b></td><td>The carrier, dispenser or canister that held submunitions (e.g. RBK body, CBU dispenser, rocket cargo section).</td></tr>
+  <tr><td><b>Tail fin</b></td><td>A tail, stabiliser, ribbon or drogue from a cluster munition or its container.</td></tr>
+  <tr><td><b>Original location</b></td><td>The informant states, or the team can see, that the submunition has not been moved since it landed.</td></tr>
+  <tr><td><b>Spot task</b></td><td>A single-location EOD task to remove or destroy the item. All CMR are recorded this way in the field.</td></tr>
+  <tr><td><b>HA candidate</b></td><td>A submunition spot task in its original location, used in the desktop analysis.</td></tr>
+  <tr><td><b>Proposed HA</b></td><td>A group of HA candidates of one type that the tool has joined by distance. It is a proposal until accepted and approved.</td></tr>
+ </tbody></table></div>
+ <h3 id="g3">3. Field rules</h3>
+ <div class="scroll"><table class="stack"><thead><tr><th>Item</th><th>Moved?</th><th>Field task</th><th>Desktop result</th></tr></thead><tbody>
+  <tr><td>Container</td><td>Any</td><td>Spot task</td><td><span class="tag t-con">No HA</span></td></tr>
+  <tr><td>Tail fin</td><td>Any</td><td>Spot task</td><td><span class="tag t-fin">No HA</span></td></tr>
+  <tr><td>Submunition</td><td>Moved</td><td>Spot task</td><td><span class="tag t-mov">No HA</span></td></tr>
+  <tr><td>Submunition</td><td>Unknown</td><td>Spot task</td><td><span class="tag t-rev">Flag for review</span></td></tr>
+  <tr><td>Submunition</td><td>Original location</td><td>Spot task</td><td><span class="tag t-cand">HA candidate</span></td></tr>
+ </tbody></table></div>
+ <ol style="margin-top:12px">
+  <li>Do not create or mark an HA in the field for CMR. Record the item as a spot task and complete the form.</li>
+  <li>Containers and tail fins never trigger an HA on their own. Record them; they are used as supporting evidence at the desk.</li>
+  <li>If the team sees further submunitions on the surface, or signs of a strike footprint, they mark the area, do not enter, and report to the Technical Field Manager the same day. Safety comes before this process.</li>
+  <li>Do not move items to make recording easier. If the team moves an item for safety, record it as moved and say why.</li>
+ </ol>
+ <h3 id="g4">4. Questions for the informant</h3>
+ <ul>
+  <li>Is this exactly where you first saw it? Has anyone touched, kicked or carried it?</li>
+  <li>If it was moved: from where, how far, by whom, and when?</li>
+  <li>Have you seen other items like this nearby? Do they look the same?</li>
+  <li>Do you know when the area was struck, how many times, and from which direction?</li>
+ </ul>
+ <p>If the informant is unsure, record "Unknown". Do not guess on their behalf. The desk will follow up.</p>
+ <h3 id="g5">5. What to record on the form</h3>
+ <ul>
+  <li>Item category (submunition, container, tail fin, other EO).</li>
+  <li>Submunition model, written the same way each time (use the form's pick list), with a clear photo of the markings. If unknown, record "Unidentified" and send the photo.</li>
+  <li>Moved answer: moved, original location, or unknown.</li>
+  <li>Coordinates from the device at the item, not from the vehicle or village centre.</li>
+  <li>The hazard ID of the spot task, as issued in the database.</li>
+  <li>Quantity, informant name/role and any notes on other items or strikes.</li>
+ </ul>
+ <h3 id="g6">6. Desktop analysis procedure</h3>
+ <ol>
+  <li>In the Analysis tab, sign in and load the records from the ArcGIS layer. A Survey123 / KoBo export (CSV or Excel) can be loaded instead.</li>
+  <li>Open "Column, answer and type mapping". Check each item and moved answer, and merge different spellings of the same submunition type.</li>
+  <li>Resolve flagged records and "Unidentified" types from photos or by re-contacting the team. Change a record only on new information, and note the source. Changes made in this tool do not change the ArcGIS layer: correct the record there too.</li>
+  <li>Set the grouping distance and buffer (section 7). Review each proposed HA on the map with satellite imagery switched on; use the type filter to look at one type at a time.</li>
+  <li>Where areas of different types overlap, decide whether they are overlapping strikes (section 7).</li>
+  <li>Accept, reject or hold each proposed HA, with a written reason (section 8). Export the CSV as the analysis record, and KML / GeoJSON for drawing the final boundary.</li>
+ </ol>
+ <h3 id="g7">7. Grouping settings and submunition types</h3>
+ <ul>
+  <li><b>One type per HA:</b> different submunition types normally come from different strikes and are not put in the same HA. The tool groups each type separately by default.</li>
+  <li><b>Overlapping strikes:</b> where areas of different types overlap, the tool flags it. Merge them only when the evidence (strike dates, direction, imagery, informant accounts) supports overlapping strikes, and record the reason.</li>
+  <li><b>Unidentified types</b> are grouped together. Identify them before an HA is accepted wherever possible.</li>
+  <li><b>Grouping distance:</b> two in-situ submunitions of the same type closer than this are placed in the same group. Use the value in the 232 SOP or agreed with SNMAC; the tool's starting value of 100 m is only a default.</li>
+  <li><b>Buffer:</b> distance added beyond the outermost items on every side of the proposed boundary. The final boundary is drawn from evidence, not from the buffer.</li>
+  <li><b>Shape:</b> proposed HAs are squares or rectangles so they can be marked on the ground and mapped from four corners. Use a square or a north–south rectangle by default; use the rectangle turned to fit the strike only where the footprint is long and narrow, and record its bearing. Sides are rounded up (default 5 m), never down.</li>
+  <li><b>Corners:</b> each proposed HA lists its corner coordinates (NW, NE, SE, SW, or A–D clockwise from the most northerly corner for a turned rectangle). The KML and GeoJSON exports include the corners as points to load into a GPS.</li>
+  <li><b>Minimum items:</b> set to 1 to review every in-situ submunition, or higher to show only denser groups.</li>
+  <li>Record the settings used. The exports include them.</li>
+ </ul>
+ <h3 id="g8">8. Decisions</h3>
+ <ul>
+  <li>Every proposed HA lists the hazard IDs of the spot tasks it is built from, and of other CMR spot tasks inside it. Use these to link the new HA to its source spot tasks in the database, and enter the new HA's hazard ID once issued.</li>
+  <li><b>Accept:</b> evidence supports contamination beyond single items. Confirm or adjust the square / rectangle, mark the corners and submit the SHA / CHA to SNMAC.</li>
+  <li><b>Reject:</b> the items are isolated or the evidence does not support an area. They stay as spot tasks.</li>
+  <li><b>Hold:</b> not enough information. Task a re-visit or technical survey and decide afterwards.</li>
+  <li>Decisions on an ArcGIS layer are kept in this browser only. If new records change a group, its earlier decision no longer applies and the group must be reviewed again.</li>
+ </ul>
+ <p>Containers and tail fins inside or near a proposed HA support it, but never justify one alone.</p>
+ <h3 id="g9">9. Roles</h3>
+ <div class="scroll"><table class="stack"><thead><tr><th>Role</th><th>Responsibility</th></tr></thead><tbody>
+  <tr><td>Team leader</td><td>Identifies items and their model, asks the informant, completes the form, reports safety concerns.</td></tr>
+  <tr><td>Technical Field Manager</td><td>Checks field records, follows up flagged items and unidentified types, attends where surface contamination is reported.</td></tr>
+  <tr><td>IM / GIS</td><td>Loads the data, runs the analysis, prepares maps and updates the database.</td></tr>
+  <tr><td>Operations Manager</td><td>Reviews proposed HAs and any merged types, makes or approves the decision, signs off submission to SNMAC.</td></tr>
+ </tbody></table></div>
+</section>
+</div></main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>
+{
+"use strict";
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const LS={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
+const SS={get(k){try{return JSON.parse(sessionStorage.getItem(k))}catch(e){return null}},set(k,v){try{sessionStorage.setItem(k,JSON.stringify(v))}catch(e){}},del(k){try{sessionStorage.removeItem(k)}catch(e){}}};
+const CAT={SUB:'Submunition',CON:'Container',FIN:'Tail fin',OTH:'Not CMR'};
+const LOC={INSITU:'Original location',MOVED:'Moved',UNK:'Unknown'};
+const RES={cand:['HA candidate','t-cand'],rev:['Flag for review','t-rev'],mov:['No HA (moved)','t-mov'],con:['No HA','t-con'],fin:['No HA','t-fin'],oth:['Outside process','t-oth']};
+const UNID='Unidentified', VIEWS=['analysis','process','guidelines'], ROWS_SHOWN=500;
+
+/* ================= tabs ================= */
+for(const b of document.querySelectorAll('nav button'))b.onclick=()=>show(b.dataset.v,true);
+function show(v,push){for(const b of document.querySelectorAll('nav button'))b.setAttribute('aria-selected',b.dataset.v===v);
+ for(const k of VIEWS)$('#v-'+k).hidden=k!==v;
+ if(push)history.replaceState(null,'','#'+v);if(v==='analysis'&&M)setTimeout(()=>M.invalidateSize(),0)}
+addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(VIEWS.includes(h))show(h)});
+let tt;function toast(m){let t=$('.toast');if(!t){t=document.createElement('div');t.className='toast';t.setAttribute('role','status');document.body.append(t)}t.textContent=m;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,6000)}
+
+/* ================= state ================= */
+let rows=[],cols=[],map={},tMap={},lMap={},yMap={},recs=[],groups=[],dec={},sel=null,hidT=new Set(),revKey=null,isSample=false,srcName='',ovSaved={};
+const S={dist:100,buf:50,minn:1,incUnk:false,sepT:true,mrg:false,base:'sat',lbls:false,shape:'sq',rnd:5};
+Object.assign(S,LS.get('cmr-set')||{});
+
+/* ================= guesses ================= */
+function gCat(v){v=String(v||'').toLowerCase();
+ if(/container|dispenser|canister|carrier|casing|cargo|body/.test(v))return'CON';
+ if(/tail|\bfins?\b|stabili|ribbon|parachute|drogue/.test(v))return'FIN';
+ if(/sub.?munition|bomblet|blu|ao-?\d|ptab|shoab|m77|m42|m46|m85|dpicm|cluster|kb-?1|mzd|cbu|9n\d|bl.?755|bomb.?let/.test(v))return'SUB';
+ return'OTH'}
+/* what a plain Yes means in the "moved" column: 1 = original location, -1 = moved, 0 = unclear */
+function yesMeans(k){const c=cols.find(x=>x.k===k);if(!c)return 0;
+ const p=t=>{t=String(t||'').toLowerCase().replace(/[_-]/g,' ').replace(/from (its |the |their )?original (location|place|position)/g,'');
+  const o=/original|in ?situ|undisturb|(not|never|n't) ?(been )?moved|unmoved/,a=o.test(t),b=/moved|relocat|disturbed/.test(t.replace(/undisturbed|unmoved|(not|never|n't) ?(been )?moved/g,''));
+  return a===b?0:a?1:-1};
+ return p(c.name)||p(c.label)}
+function gLoc(v,yes){v=String(v||'').toLowerCase().trim().replace(/_/g,' ');
+ if(!v||/unknown|not sure|don.?t know|unsure|n\/a|no info/.test(v))return'UNK';
+ const still=/(\bnot|never|n.t)[\s-]*(been\s*)?moved|unmoved|undisturbed/;
+ if(still.test(v))return'INSITU';
+ if(/(\bnot|isn.t|no longer)\b.{0,12}(original|in.?situ)/.test(v)||/moved|relocat|brought|carried/.test(v))return'MOVED';
+ if(/original|in.?situ/.test(v))return'INSITU';
+ const a=/^(yes|true|1)\b/.test(v)?1:/^(no|false|0)\b/.test(v)?-1:0;
+ return a*yes>0?'INSITU':a*yes<0?'MOVED':'UNK'}
+const MRX=/\b(AO-?\s?\d+(?:\.\d+)?\s?(?:RTM|RT|SCH|SCh|ShCh|Sch)?|ShOAB-?\s?\d(?:\.\d+)?|PTAB-?\s?\d(?:\.\d+)?\s?M?|BLU-?\s?\d+(?:\/B)?|M\s?(?:42|46|77|85)\b|9N\s?\d{3}|KB-?\s?1|MZD-?\s?\d|BL-?\s?755|RBK-?\s?\d+(?:-\d+)?\s?[A-Z]*|KMGU-?\d|CBU-?\s?\d+|9M\s?\d{2,3})/i;
+function gType(t){const m=String(t||'').match(MRX);if(!m)return UNID;return m[1].toUpperCase().replace(/\s+/g,'').replace(/^(AO|SHOAB|PTAB|BLU|KB|MZD|BL|RBK|KMGU|CBU)-?/,'$1-').replace('SHOAB','ShOAB').replace(/^AO-(\d+(?:\.\d+)?)SCH$/,'AO-$1SCh')}
+/* patterns tried in order, on the column name first and then on its label */
+const CG={hz:[/haz.{0,8}(id|ref|no|num|code)$/i,/haz.?id|hz.?id|imsma/i],
+ lat:[/^@lat$/,/(^|_)(lat|latitude|y)$/i],lon:[/^@lon$/,/(^|_)(lon|long|lng|longitude|x)$/i],
+ loc:[/moved|original|in.?situ|undisturb|location.?status/i],
+ model:[/model|munition.?type|sub.?type|type.?of.?sub|nomenclature/i],
+ type:[/^item|item.?(type|cat)|ordnance|(^|_)eo.?(type|cat)/i,/cmr|cluster|category|item/i,/type/i],
+ id:[/^(objectid|_id|id|fid|record.?id|spot.?id)$/i,/^(globalid|_uuid|uuid)$/i],
+ qty:[/qty|quantity/i,/(number|count).{0,4}(item|sub|found)/i,/^count$/i],
+ date:[/(survey|report|find|found|visit).{0,3}date/i,/^date|(^|_)date$|submission/i,/creationdate/i],
+ desc:[/desc|remark|note|comment/i]};
+const CL={hz:'Hazard ID',id:'Record ID',lat:'Latitude',lon:'Longitude',type:'Item / category',model:'Submunition model (optional)',loc:'Moved / original location',qty:'Quantity',date:'Date',desc:'Notes'};
+function guessCols(){map={};const used=new Set();
+ for(const k in CG){map[k]='';find:for(const rx of CG[k])for(const f of ['name','label']){const c=cols.find(c=>!used.has(c.k)&&rx.test(c[f]));if(c){map[k]=c.k;used.add(c.k);break find}}}}
+
+let noLoc=0;
+function toRecs(){const seen={};const all=rows.map((r,i)=>{const s=k=>map[k]?String(r[map[k]]??'').trim():'';
+ const t=s('type'),d=s('desc'),num=k=>{const v=s(k);return v===''?NaN:+v};
+ let id=s('id')||r.__id||'R'+(i+1);seen[id]=(seen[id]||0)+1;if(seen[id]>1)id+=' ('+seen[id]+')';
+ return{id,lat:num('lat'),lon:num('lon'),item:t,locRaw:s('loc'),tyRaw:s('model')||gType(t+' '+d),hz:s('hz'),qty:+s('qty')||1,date:s('date'),desc:d,ovC:ovSaved[id]?.[0]||null,ovL:ovSaved[id]?.[1]||null}});
+ recs=all.filter(r=>isFinite(r.lat)&&isFinite(r.lon)&&(r.lat||r.lon)&&Math.abs(r.lat)<=90&&Math.abs(r.lon)<=180);noLoc=all.length-recs.length}
+function buildMaps(){const nt={},nl={},ny={},ym=yesMeans(map.loc);
+ for(const r of recs){nt[r.item]=tMap[r.item]||gCat(r.item);nl[r.locRaw]=lMap[r.locRaw]||gLoc(r.locRaw,ym);ny[r.tyRaw]=yMap[r.tyRaw]||r.tyRaw||UNID}tMap=nt;lMap=nl;yMap=ny}
+const catOf=r=>r.ovC||tMap[r.item]||'OTH',locOf=r=>r.ovL||lMap[r.locRaw]||'UNK',tyOf=r=>(yMap[r.tyRaw]||'').trim()||UNID;
+function res(r){const c=catOf(r);if(c==='CON')return'con';if(c==='FIN')return'fin';if(c==='OTH')return'oth';const l=locOf(r);return l==='INSITU'?'cand':l==='MOVED'?'mov':'rev'}
+const isSub=r=>catOf(r)==='SUB';
+function visible(r){const k=res(r);if(k==='oth')return $('#shOth').checked;if(k==='con'||k==='fin')return $('#shCF').checked;return!hidT.has(tyOf(r))}
+
+/* ================= projection and geometry ================= */
+let P={lat0:0,lon0:0,k:1};
+function setProj(){const n=recs.length||1;P.lat0=recs.reduce((s,r)=>s+r.lat,0)/n;P.lon0=recs.reduce((s,r)=>s+r.lon,0)/n;P.k=Math.cos(P.lat0*Math.PI/180)}
+const fwd=(lat,lon)=>[(lon-P.lon0)*111320*P.k,(lat-P.lat0)*110574];
+const inv=(x,y)=>[y/110574+P.lat0,x/(111320*P.k)+P.lon0];
+function hull(pts){pts=pts.slice().sort((a,b)=>a[0]-b[0]||a[1]-b[1]);if(pts.length<3)return pts;const cr=(o,a,b)=>(a[0]-o[0])*(b[1]-o[1])-(a[1]-o[1])*(b[0]-o[0]);
+ const lo=[],up=[];for(const p of pts){while(lo.length>1&&cr(lo[lo.length-2],lo[lo.length-1],p)<=0)lo.pop();lo.push(p)}
+ for(let i=pts.length-1;i>=0;i--){const p=pts[i];while(up.length>1&&cr(up[up.length-2],up[up.length-1],p)<=0)up.pop();up.push(p)}
+ up.pop();lo.pop();return lo.concat(up)}
+const area=p=>Math.abs(p.reduce((s,a,i)=>{const b=p[(i+1)%p.length];return s+a[0]*b[1]-b[0]*a[1]},0))/2;
+function inPoly(x,y,p){let c=false;for(let i=0,j=p.length-1;i<p.length;j=i++){const a=p[i],b=p[j];if((a[1]>y)!==(b[1]>y)&&x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0])c=!c}return c}
+function segX(a,b,c,d){const o=(p,q,r)=>Math.sign((q[0]-p[0])*(r[1]-p[1])-(q[1]-p[1])*(r[0]-p[0]));return o(a,b,c)!==o(a,b,d)&&o(c,d,a)!==o(c,d,b)}
+function overlap(A,B){if(A.some(p=>inPoly(p[0],p[1],B))||B.some(p=>inPoly(p[0],p[1],A)))return true;
+ for(let i=0;i<A.length;i++)for(let j=0;j<B.length;j++)if(segX(A[i],A[(i+1)%A.length],B[j],B[(j+1)%B.length]))return true;return false}
+const roundUp=v=>Math.ceil(v/S.rnd-1e-9)*S.rnd;
+function polyOf(g){const b=S.buf,P0=g.map(r=>[r.x,r.y]);let ang=0;
+ const box=(pts,t)=>{const co=Math.cos(-t),si=Math.sin(-t);let x0=1e18,x1=-1e18,y0=1e18,y1=-1e18;for(const p of pts){const x=p[0]*co-p[1]*si,y=p[0]*si+p[1]*co;x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)}return[x0,x1,y0,y1]};
+ if(S.shape==='rot'&&g.length>1){const h=hull(P0);let best=1e18;for(let i=0;i<h.length;i++){const a=h[i],c=h[(i+1)%h.length],t=Math.atan2(c[1]-a[1],c[0]-a[0]),[x0,x1,y0,y1]=box(h,t),A=(x1-x0+2*b)*(y1-y0+2*b);if(A<best){best=A;ang=t}}}
+ const[x0,x1,y0,y1]=box(P0,ang);
+ let w=roundUp(Math.max(x1-x0+2*b,S.rnd)),h=roundUp(Math.max(y1-y0+2*b,S.rnd));if(S.shape==='sq')w=h=Math.max(w,h);
+ const cx=(x0+x1)/2,cy=(y0+y1)/2,C=Math.cos(ang),Sn=Math.sin(ang);
+ const poly=[[cx-w/2,cy+h/2],[cx+w/2,cy+h/2],[cx+w/2,cy-h/2],[cx-w/2,cy-h/2]].map(([x,y])=>[x*C-y*Sn,x*Sn+y*C]);poly.dims=[w,h];poly.ang=ang;return poly}
+function corners(G){const p=G.poly;let names=['NW','NE','SE','SW'],seq=p;
+ if(S.shape==='rot'){names=['A','B','C','D'];let k=0;p.forEach((q,i)=>{if(q[1]>p[k][1])k=i});const o=[0,1,2,3].map(i=>p[(k+i)%4]);
+  const cw=((o[1][0]-o[0][0])*(o[2][1]-o[0][1])-(o[1][1]-o[0][1])*(o[2][0]-o[0][0]))<0;seq=cw?o:[o[0],o[3],o[2],o[1]]}
+ return seq.map((q,i)=>[names[i],...inv(q[0],q[1])])}
+const shapeName=()=>S.shape==='sq'?'Square':S.shape==='rect'?'Rectangle':'Rotated rectangle';
+const bearing=G=>{let d=90-G.poly.ang*180/Math.PI+(G.poly.dims[1]>G.poly.dims[0]?90:0);return Math.round(((d%180)+180)%180)};
+const dimTxt=G=>{const[w,h]=G.poly.dims;return S.shape==='sq'?`${w} × ${h} m`:S.shape==='rect'?`${w} m E–W × ${h} m N–S`:`${Math.max(w,h)} × ${Math.min(w,h)} m`};
+
+/* ================= grouping ================= */
+function group(){for(const r of recs){const p=fwd(r.lat,r.lon);r.x=p[0];r.y=p[1];r.ha=''}
+ const c=recs.filter(r=>{const s=res(r);return s==='cand'||(S.incUnk&&s==='rev')}),par=c.map((_,i)=>i);
+ const f=i=>{while(par[i]!==i)i=par[i]=par[par[i]];return i},d2=S.dist*S.dist,ty=c.map(tyOf);
+ for(let i=0;i<c.length;i++)for(let j=i+1;j<c.length;j++){if(S.sepT&&ty[i]!==ty[j])continue;const dx=c[i].x-c[j].x,dy=c[i].y-c[j].y;if(dx*dx+dy*dy<=d2)par[f(i)]=f(j)}
+ const m={};c.forEach((r,i)=>(m[f(i)]=m[f(i)]||[]).push(r));
+ let gs=Object.values(m).filter(g=>g.filter(r=>res(r)==='cand').reduce((s,r)=>s+r.qty,0)>=S.minn).map(g=>({members:g,poly:polyOf(g)}));
+ if(S.mrg&&S.sepT){for(let again=true;again;){again=false;
+  out:for(let i=0;i<gs.length;i++)for(let j=i+1;j<gs.length;j++)if(overlap(gs[i].poly,gs[j].poly)){const g=gs[i].members.concat(gs[j].members);gs.splice(j,1);gs[i]={members:g,poly:polyOf(g)};again=true;break out}}}
+ for(const g of gs){g.types=[...new Set(g.members.map(tyOf))].sort();g.merged=S.sepT&&g.types.length>1;g.key=g.members.map(r=>r.id).sort().join('|');g.a=area(g.poly);
+  const mem=new Set(g.members);g.inside=recs.filter(r=>!mem.has(r)&&inPoly(r.x,r.y,g.poly));g.ovs=[]}
+ for(let i=0;i<gs.length;i++)for(let j=i+1;j<gs.length;j++)if(overlap(gs[i].poly,gs[j].poly)){gs[i].ovs.push(gs[j]);gs[j].ovs.push(gs[i])}
+ gs.sort((a,b)=>b.members.length-a.members.length||b.members[0].y-a.members[0].y);
+ gs.forEach((g,i)=>{g.name='HA-'+String(i+1).padStart(2,'0');for(const r of g.members)r.ha=g.name});
+ groups=gs}
+
+/* ================= counts and type chips ================= */
+function kpis(){const n={};for(const r of recs){const s=res(r);n[s]=(n[s]||0)+r.qty}
+ const cmr=recs.filter(r=>res(r)!=='oth').reduce((s,r)=>s+r.qty,0);
+ $('#kpis').innerHTML=[[cmr,'CMR items, all spot tasks',''],[n.con||0,'Containers','#365a8c'],[n.fin||0,'Tail fins','#0b6b72'],[n.mov||0,'Submunitions moved','var(--brn)'],[n.rev||0,'Unknown if moved','var(--amb)'],[n.cand||0,'In original location','var(--red)'],[groups.length,'Proposed HAs','var(--red)']]
+  .map(([v,l,c])=>`<div class="kpi"><b>${v}</b><span>${c?`<i style="background:${c}"></i>`:''}${l}</span></div>`).join('')}
+function chips(){const T={};for(const r of recs)if(isSub(r)){const t=tyOf(r);T[t]=T[t]||{all:0,c:0};T[t].all+=r.qty;if(res(r)==='cand')T[t].c+=r.qty}
+ const ks=Object.keys(T).sort((a,b)=>a===UNID?1:b===UNID?-1:a.localeCompare(b));
+ $('#tchips').innerHTML=ks.length?`<button class="btn sm alt" id="tAll">All</button><button class="btn sm alt" id="tNone">None</button>`+ks.map(t=>`<label class="chip"><input type="checkbox" data-t="${esc(t)}" ${hidT.has(t)?'':'checked'}>${esc(t)} <small>${T[t].all} found · ${T[t].c} in situ</small></label>`).join(''):'<span class="mute">No submunitions in the data.</span>';
+ if(ks.length){$('#tAll').onclick=()=>{hidT.clear();chips();redraw()};$('#tNone').onclick=()=>{ks.forEach(t=>hidT.add(t));chips();redraw()}}}
+$('#tchips').addEventListener('change',e=>{const t=e.target.dataset.t;if(t==null)return;e.target.checked?hidT.delete(t):hidT.add(t);redraw()});
+$('#shCF').onchange=$('#shOth').onchange=()=>redraw();
+
+/* ================= map ================= */
+const SH={cand:['c','#b0271f'],rev:['c','#9a6200'],mov:['c','#7b5a46'],con:['s','#365a8c'],fin:['t','#0b6b72'],oth:['x','#8a958f']};
+function mark(k,s){const[sh,c]=SH[k],st=`fill="${c}" stroke="#fff" stroke-width="${s*.35}"`;
+ if(sh==='c')return`<circle r="${s}" ${st}/>`;
+ if(sh==='s')return`<rect x="${-s}" y="${-s}" width="${2*s}" height="${2*s}" ${st}/>`;
+ if(sh==='t')return`<path d="M0 ${-s*1.2}L${s*1.1} ${s*.8}L${-s*1.1} ${s*.8}Z" ${st}/>`;
+ const x=`M${-s*.8} ${-s*.8}L${s*.8} ${s*.8}M${s*.8} ${-s*.8}L${-s*.8} ${s*.8}`;
+ return`<path d="${x}" stroke="${c}" stroke-width="${s*.5}" stroke-linecap="round"/><path d="${x}" stroke="#fff" stroke-width="${s*.2}" opacity=".6"/>`}
+$('#legend').innerHTML=[['cand','Submunition, original location'],['rev','Submunition, unknown'],['mov','Submunition, moved'],['con','Container'],['fin','Tail fin'],['oth','Not CMR']].map(([k,l])=>`<span><svg width="14" height="14" viewBox="-7 -7 14 14">${mark(k,5)}</svg>${l}</span>`).join('')+`<span><svg width="18" height="12"><rect x="1" y="1" width="16" height="10" fill="none" stroke="#b0271f" stroke-width="2" stroke-dasharray="4 2"/></svg>Proposed HA</span><span><svg width="18" height="12"><rect x="1" y="1" width="16" height="10" fill="none" stroke="#4cb5bb" stroke-width="3"/></svg>Accepted HA</span>`;
+let M=null,LG=null,sat=null,lbl=null,ov=null,satOk=0,satErr=0;
+if(window.L){
+ M=L.map('map',{maxZoom:21}).setView([34.6,36.6],15);
+ L.control.scale({imperial:false,maxWidth:160}).addTo(M);
+ const E='https://server.arcgisonline.com/ArcGIS/rest/services/';
+ sat=L.tileLayer(E+'World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:21,maxNativeZoom:19,attribution:'Imagery © Esri, Maxar, Earthstar Geographics'});
+ lbl=L.tileLayer(E+'Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',{maxZoom:21,maxNativeZoom:19});
+ sat.on('tileload',()=>{satOk++;$('#satWarn').classList.remove('on')});
+ sat.on('tileerror',()=>{satErr++;if(!satOk&&satErr>2)$('#satWarn').classList.add('on')});
+ LG=L.layerGroup().addTo(M);
+}else $('#map').innerHTML='<p style="padding:16px">The map library did not load. Check the internet connection and reload.</p>';
+function setBase(){if(!M)return;$('#bSat').setAttribute('aria-pressed',S.base==='sat');$('#bPlain').setAttribute('aria-pressed',S.base!=='sat');
+ if(S.base==='sat'){sat.addTo(M);sat.bringToBack()}else{M.removeLayer(sat);$('#satWarn').classList.remove('on')}
+ S.lbls?lbl.addTo(M):M.removeLayer(lbl);$('#lbls').checked=S.lbls;save()}
+$('#bSat').onclick=()=>{S.base='sat';setBase()};$('#bPlain').onclick=()=>{S.base='plain';setBase()};$('#lbls').onchange=e=>{S.lbls=e.target.checked;setBase()};
+const tagIcon=(t,a)=>L.divIcon({className:'halbl',html:'<span>'+esc(t)+'</span>',iconSize:null,iconAnchor:a});
+function draw(){if(!M)return;LG.clearLayers();
+ for(const G of groups){if(!G.types.some(t=>!hidT.has(t)))continue;const D=dec[G.key]?.s,on=sel===G.key;
+  const col=D==='a'?'#4cb5bb':D==='r'?'#9aa59f':'#ff3b3b',ll=G.poly.map(p=>inv(p[0],p[1]));
+  L.polygon(ll,{color:col,weight:on?4:2.5,dashArray:D==='a'?null:'7 4',fillColor:col,fillOpacity:on?.28:.14}).addTo(LG).on('click',()=>{sel=on?null:G.key;redraw()});
+  if(on)for(const[c,a,b]of corners(G))L.marker([a,b],{interactive:false,icon:tagIcon(c,[10,10])}).addTo(LG);
+  L.marker([Math.max(...ll.map(p=>p[0])),G.members.reduce((s,r)=>s+r.lon,0)/G.members.length],{interactive:false,icon:tagIcon(G.name+' · '+G.types.join(' + '),[0,24])}).addTo(LG)}
+ for(const k of ['oth','con','fin','mov','rev','cand'])for(const r of recs)if(res(r)===k&&visible(r)){
+  L.marker([r.lat,r.lon],{title:r.id,icon:L.divIcon({className:'mk',html:`<svg width="16" height="16" viewBox="-8 -8 16 16">${mark(k,5.5)}</svg>`,iconSize:[16,16],iconAnchor:[8,8]})}).addTo(LG)
+  .bindPopup(()=>`<b>${esc(r.id)}</b>${r.hz?' · Hazard '+esc(r.hz):''}<br>${esc(r.item)}${r.qty>1?' ×'+r.qty:''}<br>${isSub(r)?'Type: '+esc(tyOf(r))+'<br>'+esc(LOC[locOf(r)])+'<br>':''}${esc(RES[k][0])}${r.ha?'<br>'+esc(r.ha):''}${r.date?'<br>'+esc(r.date):''}${r.desc?'<br><i>'+esc(r.desc)+'</i>':''}`)}}
+function fit(){if(!M)return;const f=recs.filter(r=>res(r)!=='oth'),u=f.length?f:recs;if(u.length)M.fitBounds(L.latLngBounds(u.map(r=>[r.lat,r.lon])).pad(.15),{maxZoom:18})}
+
+/* own image overlay */
+let ovUrl=null;
+$('#ovFile').onchange=async e=>{const fs=[...e.target.files];e.target.value='';const img=fs.find(f=>/^image\//.test(f.type)||/\.(png|jpe?g)$/i.test(f.name)),wf=fs.find(f=>/\.(pgw|jgw|pngw|jpgw|wld|tfw)$/i.test(f.name));
+ if(!img){toast('Choose the image (PNG or JPG), and its world file if it has one, together.');return}
+ if(ovUrl)URL.revokeObjectURL(ovUrl);ovUrl=URL.createObjectURL(img);const im=new Image();im.src=ovUrl;await im.decode().catch(()=>{});
+ let b=null;if(wf){const v=(await wf.text()).trim().split(/\s+/).map(Number);if(v.length>=6&&v.every(isFinite)){if(Math.abs(v[1])>1e-12||Math.abs(v[2])>1e-12)toast('Rotated world files are not supported; corners may be off.');
+   const w=v[4]-v[0]/2,n=v[5]-v[3]/2,e2=w+v[0]*im.naturalWidth,s=n+v[3]*im.naturalHeight;
+   if(Math.abs(n)>90||Math.abs(w)>180)toast('World file is not in degrees (WGS84). Export from QGIS in EPSG:4326, or enter corners.');else b=[[s,w],[n,e2]]}}
+ if(!b&&M){const c=M.getBounds();b=[[c.getSouth(),c.getWest()],[c.getNorth(),c.getEast()]];toast('No usable world file: the image is placed on the current view. Enter its corners below.')}
+ placeOv(b)};
+function placeOv(b){if(!M)return;if(ov)M.removeLayer(ov);ov=L.imageOverlay(ovUrl,b,{opacity:$('#ovOp').value/100}).addTo(M);if(M.hasLayer(sat))sat.bringToBack();
+ $('#ovr').classList.add('on');$('#ovOn').checked=true;
+ $('#ovBounds').innerHTML=[b[0][0],b[0][1],b[1][0],b[1][1]].map((v,i)=>`<label>${['S','W','N','E'][i]} <input type="number" step="0.000001" data-b="${i}" value="${(+v).toFixed(6)}"></label>`).join(' ');M.fitBounds(b)}
+$('#ovBounds').addEventListener('change',()=>{const v=[...document.querySelectorAll('[data-b]')].map(i=>+i.value);if(v.every(isFinite)&&ov)ov.setBounds(L.latLngBounds([[v[0],v[1]],[v[2],v[3]]]))});
+$('#ovOp').oninput=e=>ov&&ov.setOpacity(e.target.value/100);
+$('#ovOn').onchange=e=>{if(ov)e.target.checked?ov.addTo(M):M.removeLayer(ov)};
+$('#ovDel').onclick=()=>{if(ov)M.removeLayer(ov);ov=null;if(ovUrl)URL.revokeObjectURL(ovUrl);ovUrl=null;$('#ovr').classList.remove('on')};
+
+/* ================= HA list ================= */
+const hzList=a=>[...new Set(a.map(r=>r.hz||('no hazard ID: '+r.id)))].map(esc).join(', ')||'—';
+const decTxt=G=>({a:'Accepted',r:'Rejected',h:'On hold'})[dec[G?.key]?.s]||(G?'Proposed':'');
+function haList(){const vis=groups.filter(G=>G.types.some(t=>!hidT.has(t)));
+ $('#has').innerHTML=vis.length?vis.map(G=>{const D=dec[G.key]||{},n=G.members.reduce((s,r)=>s+(res(r)==='cand'?r.qty:0),0),u=G.members.filter(r=>res(r)==='rev').length;
+ const sup=G.inside.filter(r=>['con','fin'].includes(res(r))).length,oth=G.inside.filter(r=>res(r)!=='oth');
+ return`<li class="ha ${D.s==='a'?'acc':D.s==='r'?'rej':''} ${sel===G.key?'sel':''}" data-k="${esc(G.key)}"><h4><span>${G.name}<span class="ty">${esc(G.types.join(' + '))}${G.merged?' (merged: overlapping strikes)':''}</span></span><span class="st">${decTxt(G)}</span></h4>
+ <p>${n} in-situ submunition${n===1?'':'s'}${u?`, ${u} unknown`:''} · ${sup} container/fin inside</p>
+ <p style="color:var(--ink)"><b>${shapeName()} ${dimTxt(G)}</b> · ${(G.a/10000).toFixed(2)} ha${S.shape==='rot'?` · long side ${bearing(G)}°/${(bearing(G)+180)%360}°`:''}</p>
+ <details class="cn"><summary>Corner coordinates</summary><table><tbody>${corners(G).map(([k,la,lo])=>`<tr><td><b>${k}</b></td><td>${la.toFixed(6)}, ${lo.toFixed(6)}</td></tr>`).join('')}</tbody></table></details>
+ ${G.ovs.length?`<div class="ol">Overlaps ${G.ovs.map(o=>esc(o.name+' ('+o.types.join(' + ')+')')).join(', ')}. Possible overlapping strikes: check before merging.</div>`:''}
+ ${G.merged?'<div class="ol">Different types merged. Record the evidence for overlapping strikes.</div>':''}
+ <div class="hz"><b>Linked hazard IDs:</b> ${hzList(G.members)}${oth.length?`<br><b>Other CMR spot tasks inside:</b> ${hzList(oth)}`:''}</div>
+ <label class="hid">New HA hazard ID (once registered)<input type="text" data-hid="1" value="${esc(D.hid||'')}" placeholder="Hazard ID issued for this HA"></label>
+ <div class="row"><button class="btn sm" data-d="a">Accept</button><button class="btn sm alt" data-d="h">Hold</button><button class="btn sm alt" data-d="r">Reject</button></div>
+ <textarea data-n="1" aria-label="Reason for ${G.name}" placeholder="Reason / evidence (imagery, strike data, re-visit)">${esc(D.n||'')}</textarea></li>`}).join(''):'<li class="mute">No proposed HAs for the types shown. No submunitions of these types are in their original location, or groups are below the minimum.</li>'}
+
+/* ================= records table ================= */
+function table(){const q=$('#q').value.toLowerCase(),f=$('#flt').value,by=Object.fromEntries(groups.map(g=>[g.name,g]));
+ const V=recs.filter(r=>visible(r)&&(!f||res(r)===f)&&(!q||[r.id,r.hz,r.item,r.desc,r.ha,tyOf(r),dec[by[r.ha]?.key]?.hid].join(' ').toLowerCase().includes(q)));
+ $('#cnt').textContent=`${V.length} of ${recs.length} records`+(V.length>ROWS_SHOWN?`, first ${ROWS_SHOWN} listed. Search or filter to see others.`:'');
+ const opt=(o,v)=>Object.keys(o).map(x=>`<option value="${x}" ${x===v?'selected':''}>${o[x]}</option>`).join('');
+ $('#recs tbody').innerHTML=V.slice(0,ROWS_SHOWN).map(r=>{const k=res(r),c=catOf(r),sub=c==='SUB';
+  return`<tr data-id="${esc(r.id)}" class="${sel&&by[r.ha]?.key===sel?'hl':''}"><td><b>${esc(r.id)}</b></td><td>${esc(r.hz)||'<span class="mute">no hazard ID</span>'}</td><td>${esc(r.item)}${r.qty>1?` ×${r.qty}`:''}${r.desc?`<div class="mute">${esc(r.desc)}</div>`:''}</td>
+  <td>${sub?esc(tyOf(r)):`<span class="mute">${esc(r.tyRaw===UNID?'':r.tyRaw)}</span>`}</td>
+  <td><select data-oc aria-label="Category for ${esc(r.id)}">${opt(CAT,c)}</select></td>
+  <td>${sub?`<select data-ol aria-label="Moved status for ${esc(r.id)}">${opt(LOC,locOf(r))}</select>`:'<span class="mute">n/a</span>'}</td>
+  <td><span class="tag ${RES[k][1]}">${RES[k][0]}</span></td><td>${r.ha}</td></tr>`}).join('')}
+
+/* ================= mapping ================= */
+function mapping(){const blank='<i class="mute">(blank)</i>',opt=(o,v)=>Object.keys(o).map(x=>`<option value="${x}" ${x===v?'selected':''}>${o[x]}</option>`).join('');
+ $('#cols').innerHTML=Object.keys(CL).map(k=>`<label>${CL[k]}<select data-col="${k}"><option value="">(none)</option>${cols.map(c=>`<option value="${esc(c.k)}" ${c.k===map[k]?'selected':''}>${esc(c.label===c.name?c.name:`${c.label} (${c.name})`)}</option>`).join('')}</select></label>`).join('');
+ $('#vmT').innerHTML='<tr><th>Answer</th><th>Category</th></tr>'+Object.keys(tMap).map((v,i)=>`<tr><td>${esc(v)||blank}</td><td><select data-tv="${i}" aria-label="Category">${opt(CAT,tMap[v])}</select></td></tr>`).join('');
+ $('#vmL').innerHTML='<tr><th>Answer</th><th>Status</th></tr>'+Object.keys(lMap).map((v,i)=>`<tr><td>${esc(v)||blank}</td><td><select data-lv="${i}" aria-label="Status">${opt(LOC,lMap[v])}</select></td></tr>`).join('');
+ const sub=new Set(recs.filter(isSub).map(r=>r.tyRaw));
+ $('#vmY').innerHTML='<tr><th>Type found</th><th>Type group</th></tr>'+Object.keys(yMap).filter(v=>sub.has(v)).map(v=>`<tr><td>${esc(v)}</td><td><input type="text" data-yv="${esc(v)}" value="${esc(yMap[v])}" aria-label="Type group for ${esc(v)}" list="tylist"></td></tr>`).join('')+`<datalist id="tylist">${[...new Set(Object.values(yMap))].map(v=>`<option value="${esc(v)}">`).join('')}</datalist>`}
+
+function run(refit){group();kpis();chips();redraw();if(refit)fit()}
+function redraw(){draw();haList();table()}
+function sync(){for(const k of ['dist','buf','minn','shape','rnd'])$('#'+k).value=S[k];for(const k of ['incUnk','sepT','mrg'])$('#'+k).checked=S[k];$('#mrg').disabled=!S.sepT;
+ $('#distO').textContent=S.dist+' m';$('#bufO').textContent=S.buf+' m';$('#minO').textContent=S.minn}
+function save(){LS.set('cmr-set',S)}
+/* decisions, corrections and mapping are remembered per ArcGIS layer, in this browser */
+function saveRev(){if(!revKey)return;for(const r of recs){if(r.ovC||r.ovL)ovSaved[r.id]=[r.ovC,r.ovL];else delete ovSaved[r.id]}LS.set(revKey,{map,tMap,lMap,yMap,dec,ov:ovSaved});$('#revClear').hidden=false}
+$('#revClear').onclick=()=>{if(!confirm('Clear the decisions, reasons, corrections and mapping saved in this browser for this layer?'))return;LS.del(revKey);load(rows,cols,srcName,revKey)};
+
+for(const k of ['dist','buf','minn'])$('#'+k).oninput=e=>{S[k]=+e.target.value;sync();save();run()};
+$('#shape').onchange=e=>{S.shape=e.target.value;save();run()};$('#rnd').onchange=e=>{S.rnd=+e.target.value;save();run()};
+for(const k of ['incUnk','sepT','mrg'])$('#'+k).onchange=e=>{S[k]=e.target.checked;sync();save();run()};
+$('#q').oninput=table;$('#flt').onchange=table;
+$('#recs').addEventListener('change',e=>{const r=recs.find(x=>x.id===e.target.closest('tr')?.dataset.id);if(!r)return;
+ if(e.target.matches('[data-oc]'))r.ovC=e.target.value;if(e.target.matches('[data-ol]'))r.ovL=e.target.value;saveRev();run()});
+$('#cols').addEventListener('change',e=>{const k=e.target.dataset.col;map[k]=e.target.value;if(k==='type')tMap={};if(k==='loc')lMap={};if(k==='model'||k==='type')yMap={};
+ toRecs();buildMaps();setProj();mapping();note();run(true);saveRev()});
+$('#vmT').addEventListener('change',e=>{tMap[Object.keys(tMap)[+e.target.dataset.tv]]=e.target.value;mapping();run();saveRev()});
+$('#vmL').addEventListener('change',e=>{lMap[Object.keys(lMap)[+e.target.dataset.lv]]=e.target.value;run();saveRev()});
+$('#vmY').addEventListener('change',e=>{const v=e.target.dataset.yv;if(v==null)return;yMap[v]=e.target.value.trim()||UNID;mapping();run();saveRev()});
+$('#has').addEventListener('click',e=>{const li=e.target.closest('.ha');if(!li)return;const k=li.dataset.k,d=e.target.dataset.d;
+ if(d){dec[k]={...dec[k],s:dec[k]?.s===d?'':d};saveRev();haList();draw();return}
+ if(e.target.closest('details,label,textarea,input,button'))return;sel=sel===k?null:k;redraw();
+ const G=groups.find(g=>g.key===k);if(sel&&G&&M)M.fitBounds(L.latLngBounds(G.poly.map(p=>inv(p[0],p[1]))).pad(.3))});
+$('#has').addEventListener('input',e=>{const k=e.target.closest('.ha')?.dataset.k;if(!k)return;if(e.target.dataset.n)dec[k]={...dec[k],n:e.target.value};if(e.target.dataset.hid)dec[k]={...dec[k],hid:e.target.value.trim()};saveRev()});
+
+/* ================= loading rows (file, layer or sample) ================= */
+function note(){$('#srcNote').innerHTML=isSample?'<b>Sample data.</b> These finds are fictional, until you load a layer or a file.':
+ `<b>${esc(srcName)}</b> · ${rows.length} records, ${recs.length} with a location.`+(noLoc?` <b class="bad">${noLoc} without a location are left out of the map and the grouping.</b>`:'')}
+function load(data,cs,name,key){rows=data;cols=cs;srcName=name;revKey=key||null;isSample=!key&&name==='sample';sel=null;hidT.clear();
+ const sv=revKey?LS.get(revKey):null,has=k=>!k||cols.some(c=>c.k===k);
+ tMap=sv?.tMap||{};lMap=sv?.lMap||{};yMap=sv?.yMap||{};dec=sv?.dec||{};ovSaved=sv?.ov||{};
+ if(sv?.map&&Object.values(sv.map).every(has))map=sv.map;else guessCols();
+ toRecs();buildMaps();setProj();mapping();note();run(true);$('#revClear').hidden=!sv;
+ const lost=Object.keys(dec).filter(k=>dec[k].s&&!groups.some(g=>g.key===k)).length;
+ const miss=['lat','lon','type','loc'].filter(k=>!map[k]);
+ if(miss.length){$('#mapDet').open=true;toast('Check the column mapping. Not matched: '+miss.map(k=>CL[k]).join(', ')+'.')}
+ else if(lost)toast(`${lost} earlier decision${lost>1?'s do':' does'} not match the current groups (new records or other settings). Review those groups again.`)}
+const plainCols=d=>Object.keys(d[0]).map(k=>({k,name:k,label:k}));
+function parseCSV(t){const out=[];let row=[],f='',q=false;for(let i=0;i<t.length;i++){const c=t[i];
+ if(q){if(c==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=c}
+ else if(c==='"')q=true;else if(c===','){row.push(f);f=''}else if(c==='\n'||c==='\r'){if(c==='\r'&&t[i+1]==='\n')i++;row.push(f);out.push(row);row=[];f=''}else f+=c}
+ if(f||row.length){row.push(f);out.push(row)}const hd=out.shift()||[];return out.filter(r=>r.some(v=>v!=='')).map(r=>Object.fromEntries(hd.map((h,i)=>[h.trim(),r[i]??''])))}
+$('#file').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{let d;
+ if(/\.xlsx?$/i.test(f.name)){if(!window.XLSX)throw new Error('Excel reader did not load; save the export as CSV and try again.');
+  const wb=XLSX.read(await f.arrayBuffer());d=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:'',raw:false})}
+ else d=parseCSV((await f.text()).replace(/^\uFEFF/,''));
+ if(!d.length)throw new Error('No rows found in the file.');load(d,plainCols(d),f.name)}catch(err){toast(err.message)}e.target.value=''};
+$('#sAgol').onclick=()=>srcTab(true);$('#sFile').onclick=()=>srcTab(false);
+function srcTab(a){$('#pAgol').hidden=!a;$('#pFile').hidden=a;$('#sAgol').setAttribute('aria-pressed',a);$('#sFile').setAttribute('aria-pressed',!a)}
+
+/* ================= ArcGIS: sign-in ================= */
+const OK_='cmr_oauth',SK='cmr_session',A={portal:'',token:'',expires:0,user:null};
+const PORTALS=window.APP_CONFIG.portals.map(p=>({...p,url:normPortal(p.url)}));
+const isOnline=u=>{try{return/(^|\.)arcgis\.com$/i.test(new URL(u).hostname)}catch(e){return false}};
+const onlineId=()=>PORTALS.find(p=>isOnline(p.url)&&p.clientId)?.clientId||'';
+function normPortal(u){let s=String(u||'').trim().replace(/\/+$/,'');if(!s)s='https://www.arcgis.com';if(!/^https?:\/\//i.test(s))s='https://'+s;return s.replace(/\/sharing(\/rest)?$/i,'').replace(/\/home(\/.*)?$/i,'')}
+const redirectUri=()=>location.origin+location.pathname;
+function stat(m,bad){const s=$('#stat');s.hidden=!m;s.textContent=m||'';s.className='stat'+(bad?' bad':'')}
+
+async function call(url,params={},token=''){const b=new URLSearchParams({f:'json'});for(const k in params)if(params[k]!=null)b.set(k,params[k]);if(token)b.set('token',token);
+ let r;try{r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:b})}catch(e){throw new Error(`Could not reach ${url.split('?')[0]}. The network is down, or this server does not accept requests from web pages (its administrator must allow ${location.origin}).`)}
+ if(!r.ok)throw new Error(`The server answered HTTP ${r.status} for ${url}`);
+ let j;try{j=await r.json()}catch(e){throw new Error('That address did not return ArcGIS data. Use a layer address that contains /FeatureServer or /MapServer.')}
+ if(j?.error){const c=j.error.code;if(c===498||c===499)throw new Error(A.token?'Your sign-in has expired or does not give access to this layer. Sign out and sign in again.':'This layer is not public. Sign in first.');
+  if(c===403)throw new Error('Your account does not have access to this item.');
+  throw new Error([j.error.message||'ArcGIS error',...(j.error.details||[])].filter(Boolean).join(': '))}
+ return j}
+/* the sign-in is sent only to the portal itself and to servers that belong to it */
+const owner={};
+async function tokenFor(url){if(!A.token)return'';const u=new URL(url),ph=new URL(A.portal).hostname.toLowerCase(),h=u.hostname.toLowerCase(),on=isOnline(A.portal);
+ if(u.protocol!=='https:')return'';if(h===ph||(on&&h.endsWith('.arcgis.com')))return A.token;
+ if(owner[h]===undefined){owner[h]=false;try{const i=await call(url.replace(/\/rest\/.*$/i,'/rest/info')),o=i.owningSystemUrl;owner[h]=!!o&&(new URL(o).hostname.toLowerCase()===ph||(on&&isOnline(o)))}catch(e){delete owner[h];return''}}
+ return owner[h]?A.token:''}
+const rest=async(url,p)=>call(url,p,await tokenFor(url));
+const sharing=()=>A.portal+'/sharing/rest';
+
+async function signIn(portal,cid){portal=normPortal(portal);cid=String(cid||'').trim()||(isOnline(portal)?onlineId():'');
+ if(!cid){$('#siPw').open=true;$('#pwUrl').value=portal;$('#pwUser').focus();stat('No Client ID is set for this portal, so its own sign-in page cannot open. Use the username and password form.');return}
+ const b64=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+ const verifier=b64(crypto.getRandomValues(new Uint8Array(48))),state=b64(crypto.getRandomValues(new Uint8Array(12)));
+ const ch=b64(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier)));
+ SS.set(OK_,{portal,cid,verifier,state});
+ location.href=portal+'/sharing/rest/oauth2/authorize?'+new URLSearchParams({client_id:cid,response_type:'code',code_challenge:ch,code_challenge_method:'S256',redirect_uri:redirectUri(),expiration:'240',state})}
+async function finishOAuth(){const q=new URLSearchParams(location.search),s=SS.get(OK_);if(!s||!(q.get('code')||q.get('error')))return false;
+ SS.del(OK_);history.replaceState(null,'',redirectUri());
+ if(q.get('error')){stat('Sign-in was cancelled or refused: '+(q.get('error_description')||q.get('error')),true);return true}
+ if(q.get('state')!==s.state){stat('The sign-in answer did not match this page. Please sign in again.',true);return true}
+ try{const t=await call(s.portal+'/sharing/rest/oauth2/token',{client_id:s.cid,grant_type:'authorization_code',code:q.get('code'),redirect_uri:redirectUri(),code_verifier:s.verifier});
+  await start(s.portal,t.access_token,Date.now()+(t.expires_in||7200)*1000)}catch(e){stat('Could not finish the sign-in: '+e.message,true)}
+ return true}
+$('#pwForm').onsubmit=async e=>{e.preventDefault();const portal=normPortal($('#pwUrl').value),username=$('#pwUser').value.trim(),password=$('#pwPass').value;
+ if(!username||!password){stat('Enter your username and password.',true);return}
+ if(!portal.startsWith('https://')){stat('The portal address must start with https://.',true);return}
+ stat('Signing in…');try{const t=await call(portal+'/sharing/rest/generateToken',{username,password,expiration:240,client:location.host?'referer':'requestip',referer:location.host||null});
+  if(!t.token)throw new Error('The portal did not return a sign-in.');await start(portal,t.token,t.expires||Date.now()+7200e3)}catch(err){stat('Could not sign in: '+err.message,true)}finally{$('#pwPass').value=''}};
+async function start(portal,token,expires){Object.assign(A,{portal,token,expires});
+ try{const me=await rest(sharing()+'/community/self');if(!me.username)throw new Error('This sign-in has no user.');
+  if(!me.groups)me.groups=(await rest(sharing()+'/community/users/'+encodeURIComponent(me.username)).catch(()=>({}))).groups||[];A.user=me}
+ catch(e){Object.assign(A,{token:'',user:null});throw e}
+ SS.set(SK,{portal,token,expires});$('#siOut').hidden=true;$('#siIn').hidden=false;
+ $('#who').innerHTML=`Signed in as <b>${esc(A.user.fullName||A.user.username)}</b> on ${esc(new URL(portal).hostname)}`;stat('');
+ const last=LS.get('cmr-last');if(last?.portal===portal)$('#direct').value=last.url;
+ search()}
+$('#signout').onclick=()=>{SS.del(SK);location.reload()};
+$('#siBtns').innerHTML=PORTALS.map((p,i)=>`<button class="btn ${i?'alt':''}" data-p="${i}">Sign in with ${esc(p.name)}<small>${esc(p.url.replace('https://',''))}</small></button>`).join('');
+$('#siBtns').onclick=e=>{const b=e.target.closest('[data-p]');if(b){const p=PORTALS[b.dataset.p];signIn(p.url,p.clientId)}};
+$('#siOrgGo').onclick=()=>{const o=$('#siOrg').value.trim().replace(/^https?:\/\//,'').replace(/\.maps\.arcgis\.com.*$/i,'');/^[\w-]+$/.test(o)?signIn(`https://${o}.maps.arcgis.com`):stat('Enter the short name of the organisation.',true)};
+$('#siGo').onclick=()=>$('#siUrl').value.trim()?signIn($('#siUrl').value,$('#siCid').value):stat('Enter the portal address.',true);
+$('#siRed').textContent=redirectUri();
+
+/* ================= ArcGIS: choose item and layer ================= */
+let itemsL=[],subsL=[],relsL=[],spec=null;
+async function search(){const q=$('#itemQ').value.trim(),sc=$('#scope').value,seen=new Set(),out=[];stat('Searching…');
+ const one=async w=>{for(let s=1;s>0&&out.length<500;){const r=await rest(sharing()+'/search',{q:[q&&`(${q})`,w,'(type:"Feature Service" OR type:"Map Service")'].filter(Boolean).join(' AND '),num:100,start:s,sortField:'modified',sortOrder:'desc'});
+  for(const i of r.results||[])if(i.url&&!seen.has(i.id)){seen.add(i.id);out.push(i)}s=r.nextStart||-1}};
+ try{if(sc.startsWith('mine'))await one(`owner:"${A.user.username}"`);
+  if(sc==='mine_shared'){const g=(A.user.groups||[]).map(x=>x.id);for(let i=0;i<g.length;i+=20)await one('('+g.slice(i,i+20).map(x=>'group:'+x).join(' OR ')+')')}
+  if(sc==='org')await one(A.user.orgId?'orgid:'+A.user.orgId:'');if(sc==='all')await one('');
+  itemsL=out.sort((a,b)=>String(a.title).localeCompare(b.title));
+  $('#items').innerHTML=`<option value="">Choose an item (${out.length} found)</option>`+itemsL.map((t,i)=>`<option value="${i}">${esc(t.title)} · ${esc(t.owner)}</option>`).join('');
+  stat(out.length?'':'No feature layers found here. Try another place or title.')}catch(e){stat('Search failed: '+e.message,true)}}
+$('#itemGo').onclick=search;$('#scope').onchange=search;$('#itemQ').onkeydown=e=>{if(e.key==='Enter')search()};
+$('#items').onchange=e=>{const t=itemsL[e.target.value];if(e.target.value!=='')openSvc(t.url,t.title)};
+$('#direct').onkeydown=e=>{if(e.key==='Enter')direct()};$('#directGo').onclick=()=>direct();
+async function direct(){let d=$('#direct').value.trim();try{
+ if(/^[0-9a-f]{32}$/i.test(d)||/[?&]id=[0-9a-f]{32}/i.test(d)){const id=d.match(/[0-9a-f]{32}/i)[0],b=A.portal||'https://www.arcgis.com';stat('Reading the item…');const it=await rest(`${b}/sharing/rest/content/items/${id}`);if(!it.url)throw new Error('That item is not a feature layer.');return openSvc(it.url,it.title)}
+ if(!/^https:\/\/.+\/(Feature|Map)Server/i.test(d))throw new Error('Paste an https address that contains /FeatureServer or /MapServer, or an item ID.');
+ return openSvc(d,'')}catch(e){stat(e.message,true)}}
+let openN=0;
+async function openSvc(url,title){const n=++openN;stat('Reading layers…');$('#pick').hidden=true;$('#refresh').hidden=true;url=url.trim().split('?')[0].replace(/\/+$/,'').replace(/^http:/i,'https:');
+ const m=url.match(/^(.*\/(?:Feature|Map)Server)(?:\/(\d+))?$/i);
+ try{if(!m)throw new Error('That address is not a feature layer.');const svc=await rest(m[1]);if(n!==openN)return;
+  const list=[...(svc.layers||[]).filter(l=>!l.subLayerIds),...(svc.tables||[])],all=[];
+  for(const l of list){try{const j=await rest(`${m[1]}/${l.id}`);if(j.fields?.length)all.push({...j,url:`${m[1]}/${l.id}`,title:title||svc.documentInfo?.Title||''})}catch(e){}}
+  if(n!==openN)return;if(!all.length)throw new Error('No readable layers or tables in this item.');
+  subsL=all;$('#subs').innerHTML=all.map((l,i)=>`<option value="${i}">${esc(l.name)}${l.geometryType?'':' (table)'}</option>`).join('');
+  let i=m[2]!=null?all.findIndex(l=>l.id===+m[2]):all.findIndex(l=>/cmr|cluster|submunition/i.test(l.name));$('#subs').value=Math.max(0,i);
+  pickSub();$('#pick').hidden=false;stat(`${all.length} layer${all.length>1?'s':''} or table${all.length>1?'s':''} found. Choose one and load the records.`)}
+ catch(e){if(n===openN)stat('Could not open it: '+e.message,true)}}
+function pickSub(){const l=subsL[$('#subs').value];
+ relsL=(l.relationships||[]).map(r=>{const o=subsL.find(x=>x.id===r.relatedTableId);const back=o?.relationships?.find(x=>x.id===r.id&&x.relatedTableId===l.id)||o?.relationships?.find(x=>x.relatedTableId===l.id);
+  return o&&back&&r.keyField&&back.keyField?{o,parent:r.role==='esriRelRoleOrigin',kThis:r.keyField,kOther:back.keyField}:null}).filter(Boolean);
+ $('#rels').innerHTML='<option value="">Not needed</option>'+relsL.map((r,i)=>`<option value="${i}">${r.parent?'Items in':'Main record in'} ${esc(r.o.name)}</option>`).join('');
+ if(!l.geometryType){const i=relsL.findIndex(r=>!r.parent&&r.o.geometryType);if(i>=0)$('#rels').value=i}
+ $('#fField').innerHTML='<option value="">All records</option>'+l.fields.filter(f=>!/Geometry|Blob|Raster|XML|Date|Time/.test(f.type)).map(f=>`<option value="${esc(f.name)}">${esc(f.alias||f.name)}</option>`).join('');
+ $('#fVal').value='';$('#where').value='';pickField()}
+function pickField(){const l=subsL[$('#subs').value],f=l?.fields.find(x=>x.name===$('#fField').value);$('#fValL').hidden=!f;$('#fVal').value='';$('#fVals').innerHTML=(f?.domain?.codedValues||[]).map(c=>`<option value="${esc(c.name)}">`).join('')}
+$('#subs').onchange=()=>{$('#refresh').hidden=true;pickSub()};$('#fField').onchange=pickField;
+
+/* ================= ArcGIS: read records ================= */
+async function readAll(l,where,onN){const p=await rest(l.url+'/query',{where,returnIdsOnly:true}),ids=(p.objectIds||[]).slice().sort((a,b)=>a-b),size=Math.min(l.maxRecordCount||1000,500),parts=[];
+ for(let i=0;i<ids.length;i+=size)parts.push(ids.slice(i,i+size));const out=[];let nx=0,done=0;
+ const get=async part=>{const r=await rest(l.url+'/query',{objectIds:part.join(','),outFields:'*',returnGeometry:!!l.geometryType,outSR:l.geometryType?4326:null}),f=r.features||[];
+  if(r.exceededTransferLimit&&f.length<part.length&&part.length>1){const h=part.length>>1;return[...await get(part.slice(0,h)),...await get(part.slice(h))]}return f};
+ await Promise.all(Array.from({length:4},async()=>{while(nx<parts.length){const i=nx++;out[i]=await get(parts[i]);done+=out[i].length;onN(done,ids.length)}}));
+ return out.flat()}
+function centre(g){if(!g)return null;if(isFinite(parseFloat(g.x))&&isFinite(parseFloat(g.y)))return[+g.y,+g.x];const p=(g.points||(g.rings||g.paths||[]).flat());if(!p.length)return null;
+ let a=1e9,b=-1e9,c=1e9,d=-1e9;for(const[x,y]of p){a=Math.min(a,x);b=Math.max(b,x);c=Math.min(c,y);d=Math.max(d,y)}return[(c+d)/2,(a+b)/2]}
+const dt=v=>{const d=new Date(v),z=n=>String(n).padStart(2,'0');return isNaN(d)?String(v):`${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())}`};
+function reader(l){const F=l.fields.map(f=>{const cv=f.domain?.codedValues;const m=cv&&new Map(cv.map(c=>[String(c.code),c.name]));return[f.name,v=>v==null?'':m?.has(String(v))?m.get(String(v)):f.type==='esriFieldTypeDate'?dt(v):v]});
+ return(a,pre,o)=>{for(const[n,f]of F)o[pre+n]=f(a[n])}}
+const nk=v=>String(v??'').replace(/[{}]/g,'').toUpperCase();
+async function loadLayer(){const s=spec,l=s.l,R=s.rel;stat('Reading records…');$('#loadGo').disabled=$('#refresh').disabled=true;
+ try{const main=await readAll(l,s.where,(n,t)=>stat(`Reading ${n} of ${t} records…`));if(!main.length)throw new Error('No records match. Check the filter, or whether your account can see the records.');
+  let pairs=main.map(f=>[f,null]),base=l,other=null;
+  if(R){other=R.o;const keys=[...new Set(main.map(f=>f.attributes[R.kThis]).filter(v=>v!=null&&v!==''))],kf=other.fields.find(f=>f.name.toLowerCase()===R.kOther.toLowerCase()),kn=kf?.name||R.kOther;
+   const str=!/Integer|Double|Single|OID/.test(kf?.type||''),rel=[];
+   for(let i=0;i<keys.length;i+=100){const part=keys.slice(i,i+100).map(v=>str?`'${String(v).replace(/'/g,"''")}'`:v);rel.push(...await readAll(other,`${kn} IN (${part.join(',')})`,()=>stat(`Reading related records, ${Math.min(i+100,keys.length)} of ${keys.length}…`)))}
+   const by=new Map();for(const f of rel){const k=nk(f.attributes[kn]);by.has(k)?by.get(k).push(f):by.set(k,[f])}
+   /* one row per item: the items are the child records, the main record adds its fields and location */
+   if(R.parent){pairs=main.flatMap(f=>{const c=by.get(nk(f.attributes[R.kThis]));return c?c.map(x=>[x,f]):[[null,f]]});[base,other]=[other,base]}
+   else pairs=main.map(f=>[f,by.get(nk(f.attributes[R.kThis]))?.[0]||null])}
+  const rb=reader(base),ro=other&&reader(other),oid=(x)=>x.objectIdField||x.fields.find(f=>f.type==='esriFieldTypeOID')?.name||'OBJECTID';
+  const data=pairs.map(([b,o])=>{const r={},c=centre(b?.geometry)||centre(o?.geometry);r['@lat']=c?c[0]:'';r['@lon']=c?c[1]:'';if(b)rb(b.attributes,'',r);if(o)ro(o.attributes,'rel.',r);r.__id=b?String(b.attributes[oid(base)]):'main '+o?.attributes[oid(other)];return r});
+  const C=(x,pre)=>x.fields.map(f=>({k:pre+f.name,name:f.name,label:(f.alias||f.name)+(pre?' · '+x.name:'')}));
+  const geo=base.geometryType||other?.geometryType?[{k:'@lat',name:'@lat',label:'Latitude from the map location'},{k:'@lon',name:'@lon',label:'Longitude from the map location'}]:[];
+  LS.set('cmr-last',{portal:A.portal,url:l.url});
+  load(data,[...geo,...C(base,''),...(other?C(other,'rel.'):[])],`${l.title&&l.title!==l.name?l.title+' · ':''}${l.name}${R?' + '+R.o.name:''}`,'cmr-rev:'+l.url+(R?'+'+R.o.id:''));
+  stat(`${data.length} record${data.length>1?'s':''} loaded at ${new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}. The layer itself is not changed by this tool.`);$('#refresh').hidden=false}
+ catch(e){stat('Could not load the records: '+e.message,true)}finally{$('#loadGo').disabled=$('#refresh').disabled=false}}
+$('#loadGo').onclick=()=>{const l=subsL[$('#subs').value],fn=$('#fField').value,v=$('#fVal').value.trim(),w=[];
+ if(fn){const f=l.fields.find(x=>x.name===fn),c=f.domain?.codedValues?.find(c=>c.name===v||String(c.code)===v),x=c?c.code:v,num=/Integer|Double|Single|OID/.test(f.type);
+  if(num&&x!==''&&!isFinite(+x)){stat('That field holds numbers. Enter a number.',true);return}
+  w.push(x===''?`${fn} IS NULL`:num?`${fn} = ${+x}`:`${fn} = '${String(x).replace(/'/g,"''")}'`)}
+ if($('#where').value.trim())w.push(`(${$('#where').value.trim()})`);
+ spec={l,rel:$('#rels').value===''?null:relsL[$('#rels').value],where:w.join(' AND ')||'1=1'};loadLayer()};
+$('#refresh').onclick=()=>spec&&loadLayer();
+
+/* ================= exports ================= */
+function out(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),10000)}
+const stamp=()=>{const d=new Date();return String(d.getDate()).padStart(2,'0')+String(d.getMonth()+1).padStart(2,'0')+d.getFullYear()};
+const fname=x=>`232-CMR desktop analysis-${isSample?'SAMPLE-':''}${stamp()}.${x}`;
+const settings=()=>`grouping ${S.dist} m; buffer ${S.buf} m; shape ${shapeName().toLowerCase()}, sides rounded up to ${S.rnd} m; min ${S.minn}; types separate: ${S.sepT?'yes':'no'}; overlaps merged: ${S.mrg&&S.sepT?'yes':'no'}; unknown included: ${S.incUnk?'yes':'no'}; source: ${isSample?'sample data':srcName}`;
+const linked=G=>[...new Set(G.members.map(m=>m.hz||m.id))],cornTxt=G=>corners(G).map(([k,a,b])=>`${k} ${a.toFixed(6)} ${b.toFixed(6)}`).join('; ');
+$('#exCsv').onclick=()=>{const c=v=>{v=String(v??'');if(/^[=+@\t]|^-(?!\d)/.test(v))v="'"+v;return`"${v.replace(/"/g,'""')}"`};
+ const h=['record_id','hazard_id','latitude','longitude','item_recorded','submunition_type','quantity','category','moved_status','field_task','desktop_result','proposed_ha','ha_hazard_id','ha_linked_hazard_ids','ha_types','ha_size_m','ha_corners','ha_decision','ha_reason','date','notes','analysis_settings'];
+ const by=Object.fromEntries(groups.map(g=>[g.name,g]));
+ const V=recs.map(r=>{const G=by[r.ha],k=res(r),D=dec[G?.key]||{};return[r.id,r.hz,r.lat,r.lon,r.item,isSub(r)?tyOf(r):'',r.qty,CAT[catOf(r)],isSub(r)?LOC[locOf(r)]:'',k==='oth'?'':'Spot task',RES[k][0],r.ha,D.hid,G?linked(G).join('; '):'',G?G.types.join(' + '):'',G?dimTxt(G):'',G?cornTxt(G):'',decTxt(G),D.n,r.date,r.desc,settings()].map(c).join(',')});
+ out(fname('csv'),'\uFEFF'+[h.join(','),...V].join('\r\n'),'text/csv')};
+const ringOf=G=>{const r=G.poly.map(p=>inv(p[0],p[1])).map(([la,lo])=>[+lo.toFixed(7),+la.toFixed(7)]);r.push(r[0]);return r};
+$('#exGeo').onclick=()=>{const F=[];for(const G of groups){const D=dec[G.key]||{},r=ringOf(G).reverse();F.push({type:'Feature',properties:{name:G.name,ha_hazard_id:D.hid||'',linked_hazard_ids:linked(G).join('; '),other_cmr_inside:[...new Set(G.inside.filter(r=>res(r)!=='oth').map(m=>m.hz||m.id))].join('; '),types:G.types.join(' + '),merged:G.merged,status:decTxt(G),reason:D.n||'',records:G.members.map(r=>r.id).join(', '),shape:shapeName(),width_m:G.poly.dims[0],length_m:G.poly.dims[1],corners:cornTxt(G),area_m2:Math.round(G.a),settings:settings()},geometry:{type:'Polygon',coordinates:[r]}})}
+ for(const G of groups)for(const[c,a,b]of corners(G))F.push({type:'Feature',properties:{name:G.name+' '+c,ha:G.name,corner:c},geometry:{type:'Point',coordinates:[+b.toFixed(7),+a.toFixed(7)]}});
+ for(const r of recs)F.push({type:'Feature',properties:{record_id:r.id,hazard_id:r.hz,item:r.item,submunition_type:isSub(r)?tyOf(r):'',category:CAT[catOf(r)],moved_status:isSub(r)?LOC[locOf(r)]:'',desktop_result:RES[res(r)][0],proposed_ha:r.ha},geometry:{type:'Point',coordinates:[r.lon,r.lat]}});
+ out(fname('geojson'),JSON.stringify({type:'FeatureCollection',features:F},null,1),'application/geo+json')};
+$('#exKml').onclick=()=>{const x=esc,col={cand:'ff1f27b0',rev:'ff00629a',mov:'ff465a7b',con:'ff8c5a36',fin:'ff726b0b',oth:'ff9fa59a'};
+ let k=`<?xml version="1.0" encoding="UTF-8"?><kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>232 CMR desktop analysis ${isSample?'SAMPLE ':''}${stamp()}</name><description>${x(settings())}</description>`;
+ for(const s in col)k+=`<Style id="${s}"><IconStyle><color>${col[s]}</color><scale>0.8</scale><Icon><href>http://maps.google.com/mapfiles/kml/shapes/placemark_circle.png</href></Icon></IconStyle></Style>`;
+ k+='<Style id="ha"><LineStyle><color>ff1f27b0</color><width>2</width></LineStyle><PolyStyle><color>401f27b0</color></PolyStyle></Style><Style id="haA"><LineStyle><color>ffbbb54c</color><width>3</width></LineStyle><PolyStyle><color>40bbb54c</color></PolyStyle></Style><Folder><name>Proposed HAs</name>';
+ for(const G of groups){const D=dec[G.key]||{};k+=`<Placemark><name>${x(`${G.name} ${G.types.join(' + ')} (${decTxt(G)})`)}</name><description>${x(`${D.hid?'HA hazard ID '+D.hid+' | ':''}${shapeName()} ${dimTxt(G)} | Linked hazard IDs: ${linked(G).join(', ')} | ${Math.round(G.a)} m² | ${D.n||''}`)}</description><styleUrl>#${D.s==='a'?'haA':'ha'}</styleUrl><Polygon><outerBoundaryIs><LinearRing><coordinates>${ringOf(G).map(p=>p.join(',')+',0').join(' ')}</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark>`}
+ k+='</Folder><Folder><name>HA corners</name>';for(const G of groups)for(const[c,a,b]of corners(G))k+=`<Placemark><name>${x(G.name+' '+c)}</name><Point><coordinates>${b.toFixed(7)},${a.toFixed(7)},0</coordinates></Point></Placemark>`;
+ k+='</Folder><Folder><name>CMR spot tasks</name>';
+ for(const r of recs){const s=res(r);k+=`<Placemark><name>${x(r.hz||r.id)}</name><description>${x([r.id,r.item,isSub(r)&&tyOf(r),RES[s][0],r.ha].filter(Boolean).join(' | '))}</description><styleUrl>#${s}</styleUrl><Point><coordinates>${r.lon},${r.lat},0</coordinates></Point></Placemark>`}
+ out(fname('kml'),k+'</Folder></Document></kml>','application/vnd.google-earth.kml+xml')};
+
+/* ================= sample data (fictional) ================= */
+function sample(){let s=7;const rnd=()=>(s=(s*16807)%2147483647)/2147483647,lat0=34.6,lon0=36.6,D=[];let n=1;
+ const at=(dx,dy)=>[+(lat0+dy/110574).toFixed(6),+(lon0+dx/(111320*Math.cos(lat0*Math.PI/180))).toFixed(6)];
+ const add=(dx,dy,item,mv,desc='')=>{const[la,lo]=at(dx,dy);D.push({hazard_id:'HZ-'+(24100+n),objectid:'CMR-'+String(n++).padStart(3,'0'),item_type:item,was_moved:mv,latitude:la,longitude:lo,quantity:1,date:'2026-12-'+String(1+Math.floor(rnd()*18)).padStart(2,'0'),notes:desc})};
+ const IN='Original location (not moved)',MV='Moved by informant',UK='Unknown';
+ for(let i=0;i<6;i++)add(-430+rnd()*110,260+rnd()*90,'Submunition ShOAB-0.5',IN,i===0?'Farmer reports several more in olive grove':'');
+ for(let i=0;i<3;i++)add(-330+rnd()*80,250+rnd()*60,'Submunition AO-2.5RT',IN);
+ add(-380,300,'Container RBK-500 body',IN);add(-460,240,'Tail fin assembly',MV);add(-350,330,'Tail fin (RBK)',IN);add(-500,320,'Tail fin',UK);
+ for(let i=0;i<3;i++)add(250+i*70+rnd()*20,-120+rnd()*40,'Bomblet BLU-97',IN);
+ add(330,-60,'Dispenser section (CBU)',IN);add(40,520,'Submunition AO-1SCh',IN,'Single item beside track');add(120,470,'Submunition PTAB-2.5M',IN);
+ for(let i=0;i<5;i++)add(-200+rnd()*600,-400+rnd()*300,['Submunition ShOAB-0.5','Submunition AO-2.5RT','Bomblet BLU-97'][i%3],MV,'Collected and placed by wall');
+ for(let i=0;i<3;i++)add(-100+rnd()*400,50+rnd()*200,['Submunition PTAB-2.5M','Submunition AO-2.5RT','Submunition (model not seen)'][i],UK);
+ add(-60,140,'Submunition',UK,'Informant not sure');
+ for(let i=0;i<4;i++)add(-600+rnd()*1100,-500+rnd()*1000,'Container (cargo section)',MV);
+ for(let i=0;i<4;i++)add(-600+rnd()*1100,-500+rnd()*1000,'Tail fin',IN);
+ add(150,-300,'Mortar 82mm',IN);add(-250,-200,'Projectile 122mm',MV);return D}
+
+/* ================= start ================= */
+sync();setBase();{const d=sample();load(d,plainCols(d),'sample')}
+const h0=location.hash.slice(1);show(VIEWS.includes(h0)?h0:'analysis');
+(async()=>{if(await finishOAuth())return;const s=SS.get(SK);if(s?.token&&s.expires>Date.now()+60000)try{await start(s.portal,s.token,s.expires)}catch(e){SS.del(SK);stat('Your last sign-in has ended. Please sign in again.')}})();
+}
+</script>
+</body>
+</html>
