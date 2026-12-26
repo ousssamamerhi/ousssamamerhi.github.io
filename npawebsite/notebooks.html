@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Notebooks · IM Tools</title>
+<meta name="description" content="How to open, run and schedule the NPA IM Migration System and Status Cascade notebooks in ArcGIS Online.">
+<meta name="theme-color" content="#0b6b72">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="IM Tools">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@600;700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<header id="topbar"></header>
+<div class="wrap">
+<main>
+<section class="hero">
+  <div class="kicker">Notebooks</div>
+  <h1>Run the tools inside ArcGIS</h1>
+  <p class="lead">The notebooks do the same work as the web tools, inside ArcGIS Online Notebooks. They are shared only with the people who need them;
+    the buttons below open the item once it is shared with you.</p>
+</section>
+<div class="guide">
+<article>
+  <h2 id="basics">Open and run a notebook</h2>
+  <ol class="steps">
+    <li>Click <b>Open in ArcGIS</b>, then <b>Open Notebook</b> on the item page. To keep your own settings, use <b>Save As</b> to make your copy.</li>
+    <li>Edit the <b>SETTINGS</b> block at the top only. Everything below it is the tool.</li>
+    <li>Run with a <b>preview / dry run</b> first and read the log, then switch to a live run.</li>
+    <li>Reports are saved in the notebook's files (<code>/arcgis/home/…</code>); download them from the Files panel.</li>
+  </ol>
+  <div class="note">Notebooks need a role that can create notebooks in your organisation. Scheduled tasks and the Advanced runtime may use credits: check with your ArcGIS administrator.</div>
+
+  <h2 id="migration">Migration System notebook</h2>
+  <div class="actions"><a class="btn primary" data-notebook="migration">Open in ArcGIS</a><a class="btn" href="migration.html">Read the guide</a></div>
+  <p style="margin-top:12px">Copies records, related records and attachments from a source to a target layer, marks the source as sent and brings rejections back, as the web tool does.</p>
+  <h3>Typical use</h3>
+  <ol class="steps">
+    <li>Build and test the mapping on the web tool, then <b>Export file</b> (a <code>.json</code>).</li>
+    <li>Upload that file to the notebook's files and point the notebook to it.</li>
+    <li>Run in preview, check the log, then append.</li>
+  </ol>
+  <h3>When to use the notebook instead of the web tool</h3>
+  <ul class="tick">
+    <li>Very large layers or many attachments: it runs on ArcGIS's machines, not your browser.</li>
+    <li>A portal that blocks browser requests from other websites: the notebook is not a browser, so it still connects.</li>
+    <li>Runs that must happen on a schedule.</li>
+  </ul>
+
+  <h2 id="cascade">Status Cascade · scheduled notebook</h2>
+  <div class="actions"><a class="btn primary" data-notebook="cascade">Open in ArcGIS</a><a class="btn" href="status-cascade.html">Read the guide</a></div>
+  <p style="margin-top:12px">No interface: it reads a <b>control table</b> and, for every row with <code>change</code> = true, cascades statuses from that item's main layer to its related layers.</p>
+  <h3>The settings block</h3>
+<pre>CONTROL = {
+    "item_id": "…",              <span class="c"># the control table: item ID or table URL</span>
+    "id_field": "item_id",       <span class="c"># item ID of the main layer to process</span>
+    "change_field": "change",    <span class="c"># only rows where this is true</span>
+    "reset_change": False,       <span class="c"># True = set change back to false after a clean run</span>
+}
+DEFAULTS = {                     <span class="c"># used for rows without a settings file</span>
+    "rules": [{
+        "match": "AND",
+        "conditions": [
+            ("report_status", "equals", "approved_IM"),
+            "AND",
+            ("migration_status", "is one of", ["Sent", "Rejected by authority", "Submitted"]),
+        ],
+        "edited_in_last_days": ("EditDate", 8),   <span class="c"># or None to check every record</span>
+        "set": [
+            ("report_status", {"main": "report_status"}),
+            ("migration_status", {"main": "migration_status"}),
+        ],
+    }],
+    "protect_field": "status", "protect_values": ["rejected_IM"],
+}
+RUN = {"dry_run": True}          <span class="c"># True = only report; False = write</span></pre>
+  <h3>Schedule it weekly</h3>
+  <ol class="steps">
+    <li>Run it once with <code>"dry_run": True</code> and read the log; then set it to <code>False</code> and save.</li>
+    <li>In the notebook, open <b>Tasks</b> and create a task: weekly, at a quiet time.</li>
+    <li>With a weekly schedule, use <code>("EditDate", 8)</code> rather than 7, so a run that starts a little late misses nothing.</li>
+    <li>Check <code>last_result</code> and <code>last_run</code> in the control table, or <code>status_cascade/task_history.csv</code>, after the first scheduled run.</li>
+  </ol>
+  <p>Conditions can mix AND and OR: put <code>"AND"</code> or <code>"OR"</code> between them. AND is applied first, as in SQL.</p>
+
+  <h2 id="ghost">Ghost Migration · scheduled notebook</h2>
+  <div class="actions"><a class="btn primary" data-notebook="ghost">Open in ArcGIS</a></div>
+  <p style="margin-top:12px">No interface and no mapping: it reads a <b>config table</b> and, for every row with <code>migrated</code> = <code>Yes</code>, copies the matching source records to the target layer. Fields are matched by name, and each record keeps its GlobalID.</p>
+  <div class="note">This notebook runs automatically on the 5th, as a live run. Opening it changes nothing, but running it copies records straight away. To try it or change settings, use <b>Save As</b> and work in your own copy.</div>
+  <h3>The config table</h3>
+  <p>One row per form, with <code>source_form_name</code>, <code>source_id</code>, <code>source_layer_no</code>, <code>target_id</code>, <code>target_layer_no</code> and <code>migrated</code>.</p>
+  <h3>The settings block</h3>
+<pre>CONFIG = {
+    "item_id": "…",                      <span class="c"># the config table: item ID</span>
+    "which_rows": "migrated = 'Yes'",    <span class="c"># rows of the config table to run</span>
+}
+SOURCE = {
+    "where": "migration_status = 'submitted' AND npa_report_status = 'Validated'",   <span class="c"># records to copy</span>
+    "status_field": "migration_status",  <span class="c"># changed after a record is added to the target</span>
+    "sent_value": "sent",
+}
+RUN = {"dry_run": True, …}               <span class="c"># True = preview only; False = copy</span></pre>
+  <h3>Run it yourself, in your own copy</h3>
+  <ol class="steps">
+    <li>Set <code>"dry_run": True</code>, run it and read the log: fields not in the target, and how many records would be added.</li>
+    <li>Set it to <code>False</code> and run again. Only records the target accepted are marked <i>sent</i>.</li>
+    <li>Open the two CSV files (every record, and a summary by country and month) in the content folder named in <code>REPORT["folder"]</code>.</li>
+  </ol>
+  <div class="note">The target must accept GlobalIDs (<code>supportsApplyEditsWithGlobalIds</code> = true); if not, that form is skipped and nothing is copied. Attachments and related tables are not copied: use the Migration System for those.</div>
+
+</article>
+<nav id="toc"></nav>
+</div>
+</main>
+<footer>Norwegian People's Aid · Information Management · <span id="year"></span> · <a href="index.html">IM Tools home</a></footer>
+</div>
+<script src="site.js"></script>
+</body>
+</html>
