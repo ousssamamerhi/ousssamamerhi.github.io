@@ -9,7 +9,10 @@ jobs:
     steps:
       - name: Contact Supabase
         env:
-          URL: ${{ secrets.SUPABASE_URL }}
-          KEY: ${{ secrets.SUPABASE_KEY }}
+          URL: https://kkncifjsbsikwofjypyd.supabase.co
+          KEY: sb_publishable_sKcLG91mcB05pJOXkHOyLQ_nSy-YY-L
         run: |
-          curl -fsS "$URL/rest/v1/heartbeat?select=id" -H "apikey: $KEY"
+          CODE=$(curl -sS -o answer.txt -w "%{http_code}" "$URL/rest/v1/heartbeat?select=id" -H "apikey: $KEY")
+          echo "Supabase answered with code $CODE"
+          cat answer.txt
+          test "$CODE" = "200"
