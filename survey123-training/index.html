@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NPA Survey123 Training</title>
+<meta name="robots" content="noindex">
+<script src="config.js"></script>
+<style>
+:root{--green:#007846;--green-d:#00552F;--green-l:#DBEBD7;--line:#B4D7AD;--ink:#16232A;--muted:#4D5B61;--bg:#F6FAF5;--card:#FFFFFF;--red:#B00015;--field:#FFFFFF;--fline:#9BB5A4}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--green:#3FB27F;--green-d:#7FD3A9;--green-l:#173A2A;--line:#2D5A43;--ink:#E8EFEA;--muted:#A9B8AF;--bg:#0F1A15;--card:#16241D;--red:#FF8A95;--field:#0F1A15;--fline:#3E6A53}}
+:root[data-theme="dark"]{--green:#3FB27F;--green-d:#7FD3A9;--green-l:#173A2A;--line:#2D5A43;--ink:#E8EFEA;--muted:#A9B8AF;--bg:#0F1A15;--card:#16241D;--red:#FF8A95;--field:#0F1A15;--fline:#3E6A53}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+main{max-width:980px;margin:0 auto;padding:48px 16px 64px}
+.kick{font-size:13px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--green)}
+h1{font-size:clamp(30px,5vw,46px);line-height:1.1;margin:8px 0 12px;letter-spacing:-.01em}
+.lead{color:var(--muted);font-size:18px;max-width:720px;margin:0 0 32px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:20px;align-items:start}
+.card{background:var(--card);border:2px solid var(--line);border-radius:18px;padding:26px}
+.card h2{margin:0 0 8px;font-size:22px}
+.card p{margin:0 0 18px;color:var(--muted)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:10px 20px;border-radius:12px;border:2px solid var(--green);background:var(--green);color:#fff;font:600 16px system-ui,sans-serif;text-decoration:none;cursor:pointer}
+.btn:hover{background:var(--green-d);border-color:var(--green-d)}
+.btn.ghost{background:transparent;color:var(--green)}
+.btn.ghost:hover{background:var(--green-l)}
+.btn[disabled]{opacity:.55;cursor:default}
+.linkbtn{background:none;border:0;padding:0;color:var(--green);font:inherit;text-decoration:underline;cursor:pointer;min-height:44px}
+form{display:grid;gap:12px}
+label{display:grid;gap:4px;font-size:14px;font-weight:600}
+input[type=email],input[type=password],input[type=text]{font:inherit;padding:10px 12px;min-height:44px;border-radius:10px;border:1.5px solid var(--fline);background:var(--field);color:var(--ink);width:100%}
+input:focus-visible,.btn:focus-visible,.linkbtn:focus-visible{outline:3px solid var(--green);outline-offset:2px}
+.msg{font-size:14px;min-height:20px}
+.err{color:var(--red);font-weight:600}
+.okm{color:var(--green);font-weight:600}
+.steps{margin:36px 0 0;padding:0;list-style:none;display:grid;gap:10px}
+.steps li{display:flex;gap:12px;align-items:flex-start;color:var(--muted)}
+.steps b.n{flex:none;width:28px;height:28px;border-radius:8px;background:var(--green);color:#fff;display:grid;place-items:center;font-size:14px}
+.small{font-size:14px;color:var(--muted)}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+[hidden]{display:none!important}
+footer{margin-top:40px;font-size:13px;color:var(--muted)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+label i{font-weight:400;color:var(--muted)}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .btn:not(.ghost){color:#0F1A15}}
+main a:not(.btn){color:var(--green)}
+.langbar{display:flex;justify-content:flex-end;margin:-24px 0 12px}
+[lang=ar] *{letter-spacing:0!important}
+[dir=rtl] input[type=email],[dir=rtl] input[type=password],[dir=rtl] #code{direction:ltr;text-align:right}
+
+</style>
+</head>
+<body>
+<main>
+  <div class="langbar"><button type="button" class="btn ghost" id="btn-lang">العربية</button></div>
+  <div class="kick">Norwegian People's Aid · Information Management</div>
+  <h1 id="site-title">NPA Survey123 Training</h1>
+  <p class="lead">Learn Survey123 Connect and the field app in three levels: Basics, Intermediate and Advanced. Each level has lessons, practical exercises, an exam and a certificate.</p>
+
+  <section id="v-out" hidden>
+    <div class="grid">
+      <div class="card">
+        <h2 id="login-title">Sign in</h2>
+        <form id="f-login" novalidate>
+          <label>Email (your username)<input type="email" id="in-email" autocomplete="username" required></label>
+          <label>Password<input type="password" id="in-pass" autocomplete="current-password" required></label>
+          <div id="new-pass-box" hidden style="display:grid;gap:12px">
+            <label>New password (at least 10 characters)<input type="password" id="in-new" autocomplete="new-password" minlength="10"></label>
+            <label>New password again<input type="password" id="in-new2" autocomplete="new-password" minlength="10"></label>
+          </div>
+          <div class="row"><button type="submit" class="btn" id="btn-login">Sign in</button><button type="button" class="linkbtn" id="btn-toggle-change">Change my password</button></div>
+          <div class="msg" id="login-msg" role="status" aria-live="polite"></div>
+          <div class="small">Forgot your password? Contact the IM team<span id="contact"></span>.</div>
+        </form>
+      </div>
+      <div class="card">
+        <h2>New here?</h2>
+        <div id="reg-intro">
+          <p id="reg-text">Register with your name, organisation and email. Your account opens as soon as the IM team approves it.</p>
+          <button type="button" class="btn ghost" id="btn-register">Register</button>
+          <a class="btn ghost" id="btn-request" href="#" target="_blank" rel="noopener" hidden>Request access</a>
+        </div>
+        <form id="f-reg" novalidate hidden>
+          <label>Full name <i>as it should appear on your certificate</i><input type="text" id="rg-name" autocomplete="name" maxlength="120"></label>
+          <label>Email (this will be your username)<input type="email" id="rg-email" autocomplete="email"></label>
+          <div class="two">
+            <label>Organisation<input type="text" id="rg-org" autocomplete="organization" maxlength="120"></label>
+            <label>Country<input type="text" id="rg-country" autocomplete="country-name" maxlength="80"></label>
+          </div>
+          <label>Job title<input type="text" id="rg-job" autocomplete="organization-title" maxlength="120"></label>
+          <div class="two">
+            <label>Password (at least 10 characters)<input type="password" id="rg-pass" autocomplete="new-password"></label>
+            <label>Password again<input type="password" id="rg-pass2" autocomplete="new-password"></label>
+          </div>
+          <div class="row"><button type="submit" class="btn" id="btn-reg">Register</button><button type="button" class="linkbtn" id="btn-reg-x">Cancel</button></div>
+          <div class="msg" id="reg-msg" role="status" aria-live="polite"></div>
+        </form>
+      </div>
+    </div>
+    <ol class="steps">
+      <li><b class="n">1</b><span>Register. The IM team reviews and approves your account.</span></li>
+      <li><b class="n">2</b><span>Study the lessons, and hand in the exercises to your trainer.</span></li>
+      <li><b class="n">3</b><span>Pass the exam of each level and download your certificate.</span></li>
+    </ol>
+  </section>
+
+  <section id="v-wait" hidden><div class="card" style="max-width:620px">
+    <h2 id="wait-title">Your account is waiting for approval</h2>
+    <p id="wait-text"></p>
+    <div class="row"><button type="button" class="btn" id="btn-check">Check again</button><button type="button" class="btn ghost" data-signout>Sign out</button></div>
+  </div></section>
+
+  <section id="v-reset" hidden><div class="card" style="max-width:520px">
+    <h2>Choose a new password</h2>
+    <p class="small" id="reset-for"></p>
+    <form id="f-reset" novalidate>
+      <label>New password (at least 10 characters)<input type="password" id="rs-new" autocomplete="new-password" minlength="10"></label>
+      <label>New password again<input type="password" id="rs-new2" autocomplete="new-password" minlength="10"></label>
+      <div class="row"><button type="submit" class="btn" id="btn-reset">Save and continue</button><button type="button" class="linkbtn" data-signout>Cancel</button></div>
+      <div class="msg" id="reset-msg" role="status" aria-live="polite"></div>
+    </form>
+  </div></section>
+
+  <section id="v-busy" hidden><div class="card"><h2>Opening the training…</h2><p class="small">This takes a moment.</p></div></section>
+  <section id="v-error" hidden><div class="card"><h2>Something went wrong</h2><p id="error-text"></p><div class="row"><button type="button" class="btn" id="btn-retry">Try again</button><button type="button" class="btn ghost" data-signout>Sign out</button></div></div></section>
+
+  <footer>Received a certificate from someone? <a href="verify.html" style="color:var(--green)">Check that it is genuine</a>.</footer>
+</main>
+<script>
+// ---------- language: Arabic or English, remembered on this device
+window.S123_GATE_AR = {"Norwegian People's Aid · Information Management": "المساعدات الشعبية النرويجية · إدارة المعلومات", "NPA Survey123 Training": "تدريب Survey123 للمساعدات الشعبية النرويجية", "Learn Survey123 Connect and the field app in three levels: Basics, Intermediate and Advanced. Each level has lessons, practical exercises, an exam and a certificate.": "تعلّم Survey123 Connect والتطبيق الميداني في ثلاثة مستويات: الأساسي والمتوسط والمتقدم. في كل مستوى دروس وتمارين عملية وامتحان وشهادة.", "Sign in": "تسجيل الدخول", "Email (your username)": "البريد الإلكتروني (اسم المستخدم)", "Password": "كلمة المرور", "New password (at least 10 characters)": "كلمة المرور الجديدة (10 أحرف على الأقل)", "New password again": "كلمة المرور الجديدة مرة أخرى", "Change my password": "تغيير كلمة المرور", "Just sign in": "تسجيل الدخول فقط", "Change password and sign in": "تغيير كلمة المرور والدخول", "Change your password": "تغيير كلمة المرور", "Forgot your password? Contact the IM team": "نسيت كلمة المرور؟ تواصل مع فريق إدارة المعلومات", "New here?": "جديد هنا؟", "Register with your name, organisation and email. Your account opens as soon as the IM team approves it.": "سجّل باسمك ومؤسستك وبريدك الإلكتروني. يُفتح حسابك فور موافقة فريق إدارة المعلومات.", "Register": "تسجيل", "Request access": "طلب الوصول", "Full name": "الاسم الكامل", "as it should appear on your certificate": "كما سيظهر على شهادتك", "Email (this will be your username)": "البريد الإلكتروني (سيكون اسم المستخدم)", "Organisation": "المؤسسة", "Country": "البلد", "Job title": "المسمى الوظيفي", "Password (at least 10 characters)": "كلمة المرور (10 أحرف على الأقل)", "Password again": "كلمة المرور مرة أخرى", "Cancel": "إلغاء", "Register. The IM team reviews and approves your account.": "سجّل. يراجع فريق إدارة المعلومات حسابك ويوافق عليه.", "Study the lessons, and hand in the exercises to your trainer.": "ادرس الدروس وسلّم التمارين إلى مدرّبك.", "Pass the exam of each level and download your certificate.": "اجتز امتحان كل مستوى ونزّل شهادتك.", "Your account is waiting for approval": "حسابك بانتظار الموافقة", "Your account is closed": "حسابك مغلق", "Please contact the IM team if you think this is a mistake.": "تواصل مع فريق إدارة المعلومات إذا كنت تظن أن هذا خطأ.", "The IM team has to approve your account before the training opens. You are registered as {0}": "يجب أن يوافق فريق إدارة المعلومات على حسابك قبل فتح التدريب. أنت مسجّل بالبريد {0}", "Check again": "تحقق مجدداً", "Sign out": "تسجيل الخروج", "Choose a new password": "اختر كلمة مرور جديدة", "You signed in with a temporary password. Choose your own password to continue.": "دخلت بكلمة مرور مؤقتة. اختر كلمة مرور خاصة بك للمتابعة.", "Save and continue": "حفظ ومتابعة", "Opening the training…": "جارٍ فتح التدريب…", "This takes a moment.": "لحظة من فضلك.", "Something went wrong": "حدث خطأ", "Try again": "إعادة المحاولة", "Received a certificate from someone?": "هل استلمت شهادة من أحد؟", "Check that it is genuine": "تحقق من أنها أصلية", "This account has no training profile. Please contact the IM team.": "لا يوجد ملف تدريب لهذا الحساب. تواصل مع فريق إدارة المعلومات.", "The stored training file is not a web page. Please contact the IM team.": "ملف التدريب المحفوظ غير صالح. تواصل مع فريق إدارة المعلومات.", "You are signed in, but the training file could not be opened. Please contact the IM team.": "تم تسجيل دخولك، لكن تعذّر فتح ملف التدريب. تواصل مع فريق إدارة المعلومات.", "Your session has ended. Please sign in again.": "انتهت جلستك. يرجى تسجيل الدخول مجدداً.", "The new password needs at least 10 characters.": "تحتاج كلمة المرور الجديدة إلى 10 أحرف على الأقل.", "The two new passwords are not the same.": "كلمتا المرور الجديدتان غير متطابقتين.", "Choose a new password different from the current one.": "اختر كلمة مرور مختلفة عن الحالية.", "The password needs at least 10 characters.": "تحتاج كلمة المرور إلى 10 أحرف على الأقل.", "The two passwords are not the same.": "كلمتا المرور غير متطابقتين.", "Enter your email and password.": "أدخل بريدك وكلمة المرور.", "Signing in…": "جارٍ تسجيل الدخول…", "Changing your password…": "جارٍ تغيير كلمة المرور…", "This email is not confirmed. Please contact the IM team.": "لم يُؤكَّد هذا البريد. تواصل مع فريق إدارة المعلومات.", "The email or password is not correct.": "البريد الإلكتروني أو كلمة المرور غير صحيحة.", "Too many attempts. Please wait a few minutes and try again.": "محاولات كثيرة جداً. انتظر بضع دقائق ثم حاول مجدداً.", "Enter your full name.": "أدخل اسمك الكامل.", "Enter a valid email address.": "أدخل بريداً إلكترونياً صالحاً.", "Enter your organisation and country.": "أدخل مؤسستك وبلدك.", "Registering…": "جارٍ التسجيل…", "✔ You are registered. Confirm your email if you receive a message, then sign in.": "✔ تم تسجيلك. أكّد بريدك إذا وصلتك رسالة، ثم سجّل الدخول.", "This email already has an account. Sign in, or contact the IM team if you forgot the password.": "لهذا البريد حساب موجود. سجّل الدخول، أو تواصل مع فريق إدارة المعلومات إذا نسيت كلمة المرور.", "Too many registrations at the moment. Please try again in an hour.": "طلبات تسجيل كثيرة حالياً. حاول مجدداً بعد ساعة.", "Saving…": "جارٍ الحفظ…", "Your session or link has expired. Sign in again, or ask the IM team for a new password.": "انتهت صلاحية الجلسة أو الرابط. سجّل الدخول مجدداً، أو اطلب كلمة مرور جديدة من فريق إدارة المعلومات.", "Choose a password different from your old one.": "اختر كلمة مرور مختلفة عن القديمة.", "This link has expired or was already used. Please ask the IM team for a new one.": "انتهت صلاحية هذا الرابط أو سبق استخدامه. اطلب رابطاً جديداً من فريق إدارة المعلومات.", "Fill in the request form. Once it is approved, you receive your username and a temporary password.": "املأ استمارة الطلب. بعد الموافقة تستلم اسم المستخدم وكلمة مرور مؤقتة.", "Registration is closed at the moment. Please contact the IM team.": "التسجيل مغلق حالياً. تواصل مع فريق إدارة المعلومات.", "No connection. Please try again.": "لا يوجد اتصال. حاول مجدداً.", "Check a certificate": "التحقق من شهادة", "Enter the verification code printed on the certificate, or scan its QR code.": "أدخل رمز التحقق المطبوع على الشهادة، أو امسح رمز QR.", "Verification code": "رمز التحقق", "Check": "تحقق", "Enter a code first.": "أدخل الرمز أولاً.", "Checking…": "جارٍ التحقق…", "No certificate has this code. Check the letters and numbers, and try again.": "لا توجد شهادة بهذا الرمز. تحقق من الحروف والأرقام وحاول مجدداً.", "✔ This certificate is genuine and valid.": "✔ هذه الشهادة أصلية وصالحة.", "This certificate is genuine, but it has expired.": "هذه الشهادة أصلية لكن صلاحيتها انتهت.", "This certificate has been withdrawn.": "سُحبت هذه الشهادة.", "Name": "الاسم", "Training": "التدريب", "Grade": "التقدير", "Number": "الرقم", "Issued": "تاريخ الإصدار", "Valid until": "صالحة حتى", "Survey123 Basics": "‏Survey123: المستوى الأساسي", "Survey123 Intermediate": "‏Survey123: المستوى المتوسط", "Survey123 Advanced": "‏Survey123: المستوى المتقدم", "Survey123: full course": "‏Survey123: التدريب الكامل", "Distinction": "امتياز", "Merit": "جيد جداً", "Pass": "ناجح", "The check is not available at the moment. Please try again later.": "التحقق غير متاح حالياً. حاول لاحقاً."};
+window.S123_LANG = (function () {
+  var l = null; try { l = localStorage.getItem("s123_lang"); } catch (e) {}
+  l = l || (window.S123_CONFIG || {}).language || (/^ar/i.test(navigator.language || "") ? "ar" : "en"); return l === "ar" ? "ar" : "en";
+})();
+function tx(s) { var d = window.S123_GATE_AR; return window.S123_LANG === "ar" && Object.prototype.hasOwnProperty.call(d, s) ? d[s] : s; }
+function put_text(el, s) { el.textContent = s; if (el.firstChild) el.firstChild._en = s; if (el.firstChild) el.firstChild.nodeValue = tx(s); }
+function applyLang() {
+  var ar = window.S123_LANG === "ar", w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT), n;
+  document.documentElement.lang = ar ? "ar" : "en"; document.documentElement.dir = ar ? "rtl" : "ltr";
+  while ((n = w.nextNode())) { if (/^(SCRIPT|STYLE)$/.test(n.parentNode.nodeName) || !n.nodeValue.trim()) continue; if (n._en == null) n._en = n.nodeValue; var m = n._en.match(/^(\s*)([\s\S]*?)(\s*)$/); n.nodeValue = m[1] + tx(m[2].replace(/\s+/g, " ")) + m[3]; }
+  var b = document.getElementById("btn-lang"); b.lastChild._en = b.lastChild.nodeValue = ar ? "English" : "العربية"; b.lang = ar ? "en" : "ar";
+}
+document.getElementById("btn-lang").onclick = function () { window.S123_LANG = window.S123_LANG === "ar" ? "en" : "ar"; try { localStorage.setItem("s123_lang", window.S123_LANG); } catch (e) {} applyLang(); if (window.onlang) onlang(); };
+applyLang();
+</script>
+<script>
+(function () {
+  "use strict";
+  var CFG = window.S123_CONFIG || {};
+  var SB = /^https?:/.test(CFG.supabaseUrl || "") ? CFG.supabaseUrl.replace(/\/+$/, "") : "", KEYPUB = /YOUR_/.test(CFG.supabaseKey || "YOUR_") ? "" : CFG.supabaseKey;
+  var BUCKET = "training-app", FILE = "training.html", KEY = "s123_gate";
+  var $ = function (id) { return document.getElementById(id); };
+  var VIEWS = ["v-out", "v-wait", "v-reset", "v-busy", "v-error"];
+  function show(v) { VIEWS.forEach(function (x) { $(x).hidden = x !== v; }); }
+  function fail(msg) { put_text($("error-text"), /Failed to fetch|NetworkError|Load failed/.test(msg) ? "No connection. Please try again." : msg); show("v-error"); }
+  function put(id, msg, cls) { var m = $(id); if (!m) return; m.className = "msg " + (cls || ""); put_text(m, /Failed to fetch|NetworkError|Load failed/.test(msg) ? "No connection. Please try again." : msg); }
+  function say(msg, cls) { put("login-msg", msg, cls); }
+  if (CFG.contactEmail) { var a = document.createElement("a"); a.href = "mailto:" + CFG.contactEmail; a.textContent = CFG.contactEmail; $("contact").append(" (", a, ")"); }
+
+  // ---------- session: this browser tab only
+  function load() { try { var g = JSON.parse(sessionStorage.getItem(KEY) || "null"); return g && g.access && g.sb === SB ? g : null; } catch (e) { return null; } }
+  function save(g) { try { sessionStorage.setItem(KEY, JSON.stringify(g)); } catch (e) {} current = g; }
+  function clear() { try { sessionStorage.removeItem(KEY); } catch (e) {} current = null; }
+  var current = null;
+  function signOut() {
+    var g = load() || current; clear();
+    if (g) fetch(SB + "/auth/v1/logout?scope=local", {method: "POST", keepalive: true, headers: {apikey: KEYPUB, Authorization: "Bearer " + g.access}}).catch(function () {});
+    location.href = location.pathname;
+  }
+  document.addEventListener("click", function (e) { if (e.target.closest && e.target.closest("[data-signout]")) signOut(); });
+  $("btn-retry").onclick = function () { location.reload(); };
+
+  // ---------- Supabase Auth, functions and Storage (plain requests, no library)
+  function errOf(r, j) { var e = new Error((j && (j.error_description || j.msg || j.message)) || ("Error " + r.status)); e.status = r.status; e.code = j && (j.error_code || j.error || j.code); return e; }
+  function auth(path, body, token) {
+    // the publishable key goes only in the apikey header; Authorization carries a signed-in user's token, never the key
+    var h = {"Content-Type": "application/json", apikey: KEYPUB}; if (token) h.Authorization = "Bearer " + token;
+    return fetch(SB + "/auth/v1/" + path, {method: path === "user" ? "PUT" : "POST", headers: h, body: JSON.stringify(body)})
+      .then(function (r) { return r.json().catch(function () { return null; }).then(function (j) { if (!r.ok) throw errOf(r, j); return j; }); });
+  }
+  function session(j) { return {access: j.access_token, refresh: j.refresh_token, expires: Date.now() + (j.expires_in || 3600) * 1000, email: (j.user && j.user.email) || (current && current.email) || "", sb: SB}; }
+  var refreshing = null;
+  function fresh() {
+    var g = current || load(); if (!g) { var e = new Error("Your session has ended. Please sign in again."); e.status = 401; return Promise.reject(e); }
+    current = g;
+    if (g.expires > Date.now() + 60000) return Promise.resolve(g);
+    if (!refreshing) refreshing = auth("token?grant_type=refresh_token", {refresh_token: g.refresh}).then(function (j) { var n = session(j); save(n); refreshing = null; return n; }, function (e) {
+      refreshing = null; if (e.status === 400 || e.status === 403) e.status = 401; throw e; });
+    return refreshing;
+  }
+  function rpc(name, args, anon) {
+    return (anon ? Promise.resolve(null) : fresh()).then(function (g) {
+      var h = {"Content-Type": "application/json", apikey: KEYPUB}; if (g) h.Authorization = "Bearer " + g.access;
+      return fetch(SB + "/rest/v1/rpc/" + name, {method: "POST", headers: h, body: JSON.stringify(args || {})});
+    }).then(function (r) { return r.text().then(function (t) { var j = null; try { j = t ? JSON.parse(t) : null; } catch (e) {} if (!r.ok) throw errOf(r, j); return j; }); });
+  }
+  function enc(p) { return p.split("/").map(encodeURIComponent).join("/"); }
+  function file(bucket, path) {
+    return fresh().then(function (g) { return fetch(SB + "/storage/v1/object/authenticated/" + bucket + "/" + enc(path), {cache: "no-cache", headers: {apikey: KEYPUB, Authorization: "Bearer " + g.access}}); })
+      .then(function (r) { if (!r.ok) { var e = new Error("The file could not be opened (error " + r.status + ")."); e.status = r.status; e.file = true; throw e; } return r.blob(); });
+  }
+  var api = {
+    rpc: rpc, download: file, signOut: signOut,
+    upload: function (path, f) {
+      return fresh().then(function (g) { return fetch(SB + "/storage/v1/object/submissions/" + enc(path), {method: "POST", headers: {apikey: KEYPUB, Authorization: "Bearer " + g.access, "Content-Type": f.type || "application/octet-stream"}, body: f}); })
+        .then(function (r) { return r.json().catch(function () { return null; }).then(function (j) { if (!r.ok) throw errOf(r, j); }); });
+    },
+    changePassword: function (pw) { return fresh().then(function (g) { return auth("user", {password: pw}, g.access); }); },
+    // makes an account for someone else without touching the administrator's own session
+    createUser: function (email, pw, data) { return auth("signup", {email: email, password: pw, data: data}).then(function (j) { var u = j.user || j; if (!u.id || (u.identities && !u.identities.length)) throw new Error("This email already has an account."); return u.id; }); },
+    pageUrl: location.origin + location.pathname.replace(/[^\/]*$/, "")
+  };
+
+  function openTraining() {
+    show("v-busy");
+    return rpc("my_profile").then(function (p) {
+      if (!p) { fail("This account has no training profile. Please contact the IM team."); return; }
+      if (p.status !== "approved") {
+        var b = p.status === "blocked";
+        put_text($("wait-title"), b ? "Your account is closed" : "Your account is waiting for approval");
+        var WT = "The IM team has to approve your account before the training opens. You are registered as {0}"; window.S123_GATE_AR[WT.replace("{0}", p.email)] = window.S123_GATE_AR[WT].replace("{0}", p.email);
+        put_text($("wait-text"), b ? "Please contact the IM team if you think this is a mistake." : WT.replace("{0}", p.email));
+        $("btn-check").hidden = b; show("v-wait"); return;
+      }
+      if (p.must_change) { put_text($("reset-for"), "You signed in with a temporary password. Choose your own password to continue."); show("v-reset"); $("rs-new").focus(); return; }
+      return file(BUCKET, FILE).then(function (b) { return b.text(); }).then(function (html) {
+        if (!/<html[\s>]/i.test(html)) throw new Error("The stored training file is not a web page. Please contact the IM team.");
+        window.S123_API = api; window.S123_CONTACT = CFG.contactEmail || "";
+        document.open(); document.write(html); document.close();
+      });
+    }).catch(function (e) {
+      if (e.file) { fail("You are signed in, but the training file could not be opened. Please contact the IM team."); $("error-text").append(" (" + FILE + ", " + e.status + ")"); return; }
+      if (e.status === 401) { clear(); show("v-out"); say("Your session has ended. Please sign in again.", "err"); return; }
+      fail(e.message);
+    });
+  }
+  $("btn-check").onclick = openTraining;
+
+  // ---------- sign in (and optionally change the password first)
+  function badNew(p1, p2, old) { return p1.length < 10 ? "The new password needs at least 10 characters." : p1 !== p2 ? "The two new passwords are not the same." : old && p1 === old ? "Choose a new password different from the current one." : ""; }
+  function ready(id) { if (SB && KEYPUB) return true; put(id, "config.js has no supabaseUrl or supabaseKey yet.", "err"); return false; }
+  var changing = false;
+  $("btn-toggle-change").onclick = function () {
+    changing = !changing; $("new-pass-box").hidden = !changing;
+    put_text(this, changing ? "Just sign in" : "Change my password");
+    put_text($("btn-login"), changing ? "Change password and sign in" : "Sign in");
+    put_text($("login-title"), changing ? "Change your password" : "Sign in"); say("");
+  };
+  $("f-login").addEventListener("submit", function (ev) {
+    ev.preventDefault(); say("");
+    var email = $("in-email").value.trim(), pass = $("in-pass").value, bad;
+    if (!ready("login-msg")) return;
+    if (!email || !pass) { say("Enter your email and password.", "err"); return; }
+    if (changing && (bad = badNew($("in-new").value, $("in-new2").value, pass))) { say(bad, "err"); return; }
+    $("btn-login").disabled = true; say("Signing in…");
+    auth("token?grant_type=password", {email: email, password: pass}).then(function (j) {
+      save(session(j)); if (!changing) return;
+      say("Changing your password…");
+      return api.changePassword($("in-new").value).then(function () { return rpc("password_changed"); });
+    }).then(function () { ["in-pass", "in-new", "in-new2"].forEach(function (i) { $(i).value = ""; }); say(""); return openTraining(); })
+      .catch(function (e) {
+        clear();
+        say(e.code === "email_not_confirmed" ? "This email is not confirmed. Please contact the IM team." : e.code === "invalid_credentials" || /invalid login/i.test(e.message) ? "The email or password is not correct." : e.status === 429 ? "Too many attempts. Please wait a few minutes and try again." : e.message, "err");
+      }).then(function () { var b = $("btn-login"); if (b) b.disabled = false; });
+  });
+
+  // ---------- register
+  function regOpen(on) { $("f-reg").hidden = !on; $("reg-intro").hidden = on; if (on) $("rg-name").focus(); }
+  $("btn-register").onclick = function () { regOpen(true); }; $("btn-reg-x").onclick = function () { regOpen(false); };
+  $("f-reg").addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    var v = function (i) { return $(i).value.trim(); }, bad = "", m = "reg-msg";
+    if (!ready(m)) return;
+    if (v("rg-name").length < 3) bad = "Enter your full name.";
+    else if (!/^\S+@\S+\.\S+$/.test(v("rg-email"))) bad = "Enter a valid email address.";
+    else if (!v("rg-org") || !v("rg-country")) bad = "Enter your organisation and country.";
+    else bad = badNew($("rg-pass").value, $("rg-pass2").value).replace("new password", "password").replace("new passwords", "passwords");
+    if (bad) { put(m, bad, "err"); return; }
+    $("btn-reg").disabled = true; put(m, "Registering…");
+    auth("signup", {email: v("rg-email"), password: $("rg-pass").value, data: {full_name: v("rg-name"), organisation: v("rg-org"), country: v("rg-country"), job_title: v("rg-job")}}).then(function (j) {
+      if (j.access_token) { save(session(j)); return openTraining(); }
+      put(m, "✔ You are registered. Confirm your email if you receive a message, then sign in.", "okm");
+    }).catch(function (e) {
+      put(m, /already/i.test(e.code + e.message) ? "This email already has an account. Sign in, or contact the IM team if you forgot the password." : e.status === 429 ? "Too many registrations at the moment. Please try again in an hour." : e.message, "err");
+    }).then(function () { var b = $("btn-reg"); if (b) b.disabled = false; });
+  });
+
+  // ---------- links from Supabase emails (reset password, invite): #access_token=…&type=recovery
+  function fromLink() {
+    var h = location.hash.replace(/^#/, ""); if (!/access_token=|error=|error_code=/.test(h)) return null;
+    var p = {}; h.split("&").forEach(function (kv) { var i = kv.indexOf("="); if (i > 0) p[decodeURIComponent(kv.slice(0, i))] = decodeURIComponent(kv.slice(i + 1).replace(/\+/g, " ")); });
+    try { history.replaceState(null, "", location.pathname + location.search); } catch (e) { location.hash = ""; }  // take the token out of the address bar
+    return p;
+  }
+  $("f-reset").addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    var p1 = $("rs-new").value, bad = badNew(p1, $("rs-new2").value);
+    if (bad) { put("reset-msg", bad, "err"); return; }
+    $("btn-reset").disabled = true; put("reset-msg", "Saving…");
+    api.changePassword(p1).then(function () { return rpc("password_changed"); }).then(function () { $("rs-new").value = $("rs-new2").value = ""; put("reset-msg", ""); return openTraining(); })
+      .catch(function (e) { put("reset-msg", e.status === 401 || e.status === 403 ? "Your session or link has expired. Sign in again, or ask the IM team for a new password." : /same|different/i.test(e.message) ? "Choose a password different from your old one." : e.message, "err"); })
+      .then(function () { var b = $("btn-reset"); if (b) b.disabled = false; });
+  });
+
+  var link = fromLink();
+  if (link && (link.error || link.error_code)) { show("v-out"); say("This link has expired or was already used. Please ask the IM team for a new one.", "err"); }
+  else if (link && link.access_token) { save({access: link.access_token, refresh: link.refresh_token, expires: Date.now() + (+link.expires_in || 3600) * 1000, email: "", sb: SB}); $("reset-for").textContent = ""; show("v-reset"); $("rs-new").focus(); }
+  else if (load()) { current = load(); openTraining(); }
+  else show("v-out");
+  if (CFG.requestFormUrl) { $("btn-request").href = CFG.requestFormUrl; $("btn-request").hidden = false; $("btn-register").hidden = true; put_text($("reg-text"), "Fill in the request form. Once it is approved, you receive your username and a temporary password."); }
+  if (SB && KEYPUB) rpc("public_info", {}, true).then(function (i) {
+    if (!i || !$("site-title")) return; if (i.title_ar) window.S123_GATE_AR[i.title] = i.title_ar; window.onlang = function () { document.title = tx(i.title); }; put_text($("site-title"), i.title); onlang();
+    if (!i.registration_open && !CFG.requestFormUrl) { $("btn-register").hidden = true; put_text($("reg-text"), "Registration is closed at the moment. Please contact the IM team."); }
+  }).catch(function () {});
+})();
+</script>
+</body>
+</html>

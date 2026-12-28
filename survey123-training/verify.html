@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Check a certificate · NPA Survey123 Training</title>
+<meta name="robots" content="noindex">
+<script src="config.js"></script>
+<style>
+:root{--green:#007846;--green-d:#00552F;--green-l:#DBEBD7;--line:#B4D7AD;--ink:#16232A;--muted:#4D5B61;--bg:#F6FAF5;--card:#FFFFFF;--red:#B00015;--field:#FFFFFF;--fline:#9BB5A4}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--green:#3FB27F;--green-d:#7FD3A9;--green-l:#173A2A;--line:#2D5A43;--ink:#E8EFEA;--muted:#A9B8AF;--bg:#0F1A15;--card:#16241D;--red:#FF8A95;--field:#0F1A15;--fline:#3E6A53}}
+:root[data-theme="dark"]{--green:#3FB27F;--green-d:#7FD3A9;--green-l:#173A2A;--line:#2D5A43;--ink:#E8EFEA;--muted:#A9B8AF;--bg:#0F1A15;--card:#16241D;--red:#FF8A95;--field:#0F1A15;--fline:#3E6A53}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+main{max-width:980px;margin:0 auto;padding:48px 16px 64px}
+.kick{font-size:13px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--green)}
+h1{font-size:clamp(30px,5vw,46px);line-height:1.1;margin:8px 0 12px;letter-spacing:-.01em}
+.lead{color:var(--muted);font-size:18px;max-width:720px;margin:0 0 32px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:20px;align-items:start}
+.card{background:var(--card);border:2px solid var(--line);border-radius:18px;padding:26px}
+.card h2{margin:0 0 8px;font-size:22px}
+.card p{margin:0 0 18px;color:var(--muted)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:10px 20px;border-radius:12px;border:2px solid var(--green);background:var(--green);color:#fff;font:600 16px system-ui,sans-serif;text-decoration:none;cursor:pointer}
+.btn:hover{background:var(--green-d);border-color:var(--green-d)}
+.btn.ghost{background:transparent;color:var(--green)}
+.btn.ghost:hover{background:var(--green-l)}
+.btn[disabled]{opacity:.55;cursor:default}
+.linkbtn{background:none;border:0;padding:0;color:var(--green);font:inherit;text-decoration:underline;cursor:pointer;min-height:44px}
+form{display:grid;gap:12px}
+label{display:grid;gap:4px;font-size:14px;font-weight:600}
+input[type=email],input[type=password],input[type=text]{font:inherit;padding:10px 12px;min-height:44px;border-radius:10px;border:1.5px solid var(--fline);background:var(--field);color:var(--ink);width:100%}
+input:focus-visible,.btn:focus-visible,.linkbtn:focus-visible{outline:3px solid var(--green);outline-offset:2px}
+.msg{font-size:14px;min-height:20px}
+.err{color:var(--red);font-weight:600}
+.okm{color:var(--green);font-weight:600}
+.steps{margin:36px 0 0;padding:0;list-style:none;display:grid;gap:10px}
+.steps li{display:flex;gap:12px;align-items:flex-start;color:var(--muted)}
+.steps b.n{flex:none;width:28px;height:28px;border-radius:8px;background:var(--green);color:#fff;display:grid;place-items:center;font-size:14px}
+.small{font-size:14px;color:var(--muted)}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+[hidden]{display:none!important}
+footer{margin-top:40px;font-size:13px;color:var(--muted)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+label i{font-weight:400;color:var(--muted)}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .btn:not(.ghost){color:#0F1A15}}
+main a:not(.btn){color:var(--green)}
+.langbar{display:flex;justify-content:flex-end;margin:-24px 0 12px}
+[lang=ar] *{letter-spacing:0!important}
+[dir=rtl] input[type=email],[dir=rtl] input[type=password],[dir=rtl] #code{direction:ltr;text-align:right}
+
+dl{display:grid;grid-template-columns:max-content 1fr;gap:8px 20px;margin:16px 0 0}dt{color:var(--muted)}dd{margin:0;font-weight:600}
+</style>
+</head>
+<body>
+<main style="max-width:640px">
+  <div class="langbar"><button type="button" class="btn ghost" id="btn-lang">العربية</button></div>
+  <div class="kick">Norwegian People's Aid · Information Management</div>
+  <h1>Check a certificate</h1>
+  <p class="lead">Enter the verification code printed on the certificate, or scan its QR code.</p>
+  <div class="card">
+    <form id="f"><label>Verification code<input type="text" id="code" autocomplete="off" spellcheck="false" maxlength="20"></label><div><button class="btn">Check</button></div></form>
+    <div id="out" role="status" aria-live="polite" style="margin-top:16px"></div>
+  </div>
+</main>
+<script>
+// ---------- language: Arabic or English, remembered on this device
+window.S123_GATE_AR = {"Norwegian People's Aid · Information Management": "المساعدات الشعبية النرويجية · إدارة المعلومات", "NPA Survey123 Training": "تدريب Survey123 للمساعدات الشعبية النرويجية", "Learn Survey123 Connect and the field app in three levels: Basics, Intermediate and Advanced. Each level has lessons, practical exercises, an exam and a certificate.": "تعلّم Survey123 Connect والتطبيق الميداني في ثلاثة مستويات: الأساسي والمتوسط والمتقدم. في كل مستوى دروس وتمارين عملية وامتحان وشهادة.", "Sign in": "تسجيل الدخول", "Email (your username)": "البريد الإلكتروني (اسم المستخدم)", "Password": "كلمة المرور", "New password (at least 10 characters)": "كلمة المرور الجديدة (10 أحرف على الأقل)", "New password again": "كلمة المرور الجديدة مرة أخرى", "Change my password": "تغيير كلمة المرور", "Just sign in": "تسجيل الدخول فقط", "Change password and sign in": "تغيير كلمة المرور والدخول", "Change your password": "تغيير كلمة المرور", "Forgot your password? Contact the IM team": "نسيت كلمة المرور؟ تواصل مع فريق إدارة المعلومات", "New here?": "جديد هنا؟", "Register with your name, organisation and email. Your account opens as soon as the IM team approves it.": "سجّل باسمك ومؤسستك وبريدك الإلكتروني. يُفتح حسابك فور موافقة فريق إدارة المعلومات.", "Register": "تسجيل", "Request access": "طلب الوصول", "Full name": "الاسم الكامل", "as it should appear on your certificate": "كما سيظهر على شهادتك", "Email (this will be your username)": "البريد الإلكتروني (سيكون اسم المستخدم)", "Organisation": "المؤسسة", "Country": "البلد", "Job title": "المسمى الوظيفي", "Password (at least 10 characters)": "كلمة المرور (10 أحرف على الأقل)", "Password again": "كلمة المرور مرة أخرى", "Cancel": "إلغاء", "Register. The IM team reviews and approves your account.": "سجّل. يراجع فريق إدارة المعلومات حسابك ويوافق عليه.", "Study the lessons, and hand in the exercises to your trainer.": "ادرس الدروس وسلّم التمارين إلى مدرّبك.", "Pass the exam of each level and download your certificate.": "اجتز امتحان كل مستوى ونزّل شهادتك.", "Your account is waiting for approval": "حسابك بانتظار الموافقة", "Your account is closed": "حسابك مغلق", "Please contact the IM team if you think this is a mistake.": "تواصل مع فريق إدارة المعلومات إذا كنت تظن أن هذا خطأ.", "The IM team has to approve your account before the training opens. You are registered as {0}": "يجب أن يوافق فريق إدارة المعلومات على حسابك قبل فتح التدريب. أنت مسجّل بالبريد {0}", "Check again": "تحقق مجدداً", "Sign out": "تسجيل الخروج", "Choose a new password": "اختر كلمة مرور جديدة", "You signed in with a temporary password. Choose your own password to continue.": "دخلت بكلمة مرور مؤقتة. اختر كلمة مرور خاصة بك للمتابعة.", "Save and continue": "حفظ ومتابعة", "Opening the training…": "جارٍ فتح التدريب…", "This takes a moment.": "لحظة من فضلك.", "Something went wrong": "حدث خطأ", "Try again": "إعادة المحاولة", "Received a certificate from someone?": "هل استلمت شهادة من أحد؟", "Check that it is genuine": "تحقق من أنها أصلية", "This account has no training profile. Please contact the IM team.": "لا يوجد ملف تدريب لهذا الحساب. تواصل مع فريق إدارة المعلومات.", "The stored training file is not a web page. Please contact the IM team.": "ملف التدريب المحفوظ غير صالح. تواصل مع فريق إدارة المعلومات.", "You are signed in, but the training file could not be opened. Please contact the IM team.": "تم تسجيل دخولك، لكن تعذّر فتح ملف التدريب. تواصل مع فريق إدارة المعلومات.", "Your session has ended. Please sign in again.": "انتهت جلستك. يرجى تسجيل الدخول مجدداً.", "The new password needs at least 10 characters.": "تحتاج كلمة المرور الجديدة إلى 10 أحرف على الأقل.", "The two new passwords are not the same.": "كلمتا المرور الجديدتان غير متطابقتين.", "Choose a new password different from the current one.": "اختر كلمة مرور مختلفة عن الحالية.", "The password needs at least 10 characters.": "تحتاج كلمة المرور إلى 10 أحرف على الأقل.", "The two passwords are not the same.": "كلمتا المرور غير متطابقتين.", "Enter your email and password.": "أدخل بريدك وكلمة المرور.", "Signing in…": "جارٍ تسجيل الدخول…", "Changing your password…": "جارٍ تغيير كلمة المرور…", "This email is not confirmed. Please contact the IM team.": "لم يُؤكَّد هذا البريد. تواصل مع فريق إدارة المعلومات.", "The email or password is not correct.": "البريد الإلكتروني أو كلمة المرور غير صحيحة.", "Too many attempts. Please wait a few minutes and try again.": "محاولات كثيرة جداً. انتظر بضع دقائق ثم حاول مجدداً.", "Enter your full name.": "أدخل اسمك الكامل.", "Enter a valid email address.": "أدخل بريداً إلكترونياً صالحاً.", "Enter your organisation and country.": "أدخل مؤسستك وبلدك.", "Registering…": "جارٍ التسجيل…", "✔ You are registered. Confirm your email if you receive a message, then sign in.": "✔ تم تسجيلك. أكّد بريدك إذا وصلتك رسالة، ثم سجّل الدخول.", "This email already has an account. Sign in, or contact the IM team if you forgot the password.": "لهذا البريد حساب موجود. سجّل الدخول، أو تواصل مع فريق إدارة المعلومات إذا نسيت كلمة المرور.", "Too many registrations at the moment. Please try again in an hour.": "طلبات تسجيل كثيرة حالياً. حاول مجدداً بعد ساعة.", "Saving…": "جارٍ الحفظ…", "Your session or link has expired. Sign in again, or ask the IM team for a new password.": "انتهت صلاحية الجلسة أو الرابط. سجّل الدخول مجدداً، أو اطلب كلمة مرور جديدة من فريق إدارة المعلومات.", "Choose a password different from your old one.": "اختر كلمة مرور مختلفة عن القديمة.", "This link has expired or was already used. Please ask the IM team for a new one.": "انتهت صلاحية هذا الرابط أو سبق استخدامه. اطلب رابطاً جديداً من فريق إدارة المعلومات.", "Fill in the request form. Once it is approved, you receive your username and a temporary password.": "املأ استمارة الطلب. بعد الموافقة تستلم اسم المستخدم وكلمة مرور مؤقتة.", "Registration is closed at the moment. Please contact the IM team.": "التسجيل مغلق حالياً. تواصل مع فريق إدارة المعلومات.", "No connection. Please try again.": "لا يوجد اتصال. حاول مجدداً.", "Check a certificate": "التحقق من شهادة", "Enter the verification code printed on the certificate, or scan its QR code.": "أدخل رمز التحقق المطبوع على الشهادة، أو امسح رمز QR.", "Verification code": "رمز التحقق", "Check": "تحقق", "Enter a code first.": "أدخل الرمز أولاً.", "Checking…": "جارٍ التحقق…", "No certificate has this code. Check the letters and numbers, and try again.": "لا توجد شهادة بهذا الرمز. تحقق من الحروف والأرقام وحاول مجدداً.", "✔ This certificate is genuine and valid.": "✔ هذه الشهادة أصلية وصالحة.", "This certificate is genuine, but it has expired.": "هذه الشهادة أصلية لكن صلاحيتها انتهت.", "This certificate has been withdrawn.": "سُحبت هذه الشهادة.", "Name": "الاسم", "Training": "التدريب", "Grade": "التقدير", "Number": "الرقم", "Issued": "تاريخ الإصدار", "Valid until": "صالحة حتى", "Survey123 Basics": "‏Survey123: المستوى الأساسي", "Survey123 Intermediate": "‏Survey123: المستوى المتوسط", "Survey123 Advanced": "‏Survey123: المستوى المتقدم", "Survey123: full course": "‏Survey123: التدريب الكامل", "Distinction": "امتياز", "Merit": "جيد جداً", "Pass": "ناجح", "The check is not available at the moment. Please try again later.": "التحقق غير متاح حالياً. حاول لاحقاً."};
+window.S123_LANG = (function () {
+  var l = null; try { l = localStorage.getItem("s123_lang"); } catch (e) {}
+  l = l || (window.S123_CONFIG || {}).language || (/^ar/i.test(navigator.language || "") ? "ar" : "en"); return l === "ar" ? "ar" : "en";
+})();
+function tx(s) { var d = window.S123_GATE_AR; return window.S123_LANG === "ar" && Object.prototype.hasOwnProperty.call(d, s) ? d[s] : s; }
+function put_text(el, s) { el.textContent = s; if (el.firstChild) el.firstChild._en = s; if (el.firstChild) el.firstChild.nodeValue = tx(s); }
+function applyLang() {
+  var ar = window.S123_LANG === "ar", w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT), n;
+  document.documentElement.lang = ar ? "ar" : "en"; document.documentElement.dir = ar ? "rtl" : "ltr";
+  while ((n = w.nextNode())) { if (/^(SCRIPT|STYLE)$/.test(n.parentNode.nodeName) || !n.nodeValue.trim()) continue; if (n._en == null) n._en = n.nodeValue; var m = n._en.match(/^(\s*)([\s\S]*?)(\s*)$/); n.nodeValue = m[1] + tx(m[2].replace(/\s+/g, " ")) + m[3]; }
+  var b = document.getElementById("btn-lang"); b.lastChild._en = b.lastChild.nodeValue = ar ? "English" : "العربية"; b.lang = ar ? "en" : "ar";
+}
+document.getElementById("btn-lang").onclick = function () { window.S123_LANG = window.S123_LANG === "ar" ? "en" : "ar"; try { localStorage.setItem("s123_lang", window.S123_LANG); } catch (e) {} applyLang(); if (window.onlang) onlang(); };
+applyLang();
+</script>
+<script>
+(function () {
+  var C = window.S123_CONFIG || {}, out = document.getElementById("out"), inp = document.getElementById("code");
+  var LV = {basics: "Survey123 Basics", intermediate: "Survey123 Intermediate", advanced: "Survey123 Advanced", complete: "Survey123: full course"};
+  function line(t, c) { out.textContent = ""; var p = document.createElement("div"); p.className = c; put_text(p, t); out.append(p); }
+  function day(d) { return new Date(d).toLocaleDateString(window.S123_LANG === "ar" ? "ar-SY-u-nu-latn" : "en-GB", {day: "numeric", month: "long", year: "numeric"}); }
+  function check() {
+    var code = inp.value.trim(); if (!code) return line("Enter a code first.", "err");
+    line("Checking…", "small");
+    fetch(C.supabaseUrl.replace(/\/+$/, "") + "/rest/v1/rpc/verify_certificate", {method: "POST", headers: {"Content-Type": "application/json", apikey: C.supabaseKey}, body: JSON.stringify({p_code: code})})
+      .then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (x) {
+        if (!x) return line("No certificate has this code. Check the letters and numbers, and try again.", "err");
+        line({valid: "✔ This certificate is genuine and valid.", expired: "This certificate is genuine, but it has expired.", revoked: "This certificate has been withdrawn."}[x.state], x.state === "valid" ? "okm" : "err");
+        var dl = document.createElement("dl");
+        [["Name", x.full_name], ["Organisation", x.organisation], ["Training", LV[x.level]], ["Grade", x.grade], ["Number", x.number], ["Issued", day(x.issued_at)]].concat(x.expires_at ? [["Valid until", day(x.expires_at)]] : []).forEach(function (p) {
+          if (!p[1]) return; var a = document.createElement("dt"), b = document.createElement("dd"); put_text(a, p[0]); put_text(b, p[1]); dl.append(a, b); });
+        out.append(dl);
+      }).catch(function () { line("The check is not available at the moment. Please try again later.", "err"); });
+  }
+  document.getElementById("f").onsubmit = function (e) { e.preventDefault(); check(); };
+  window.onlang = function () { if (out.querySelector("dl")) check(); };
+  var q = new URLSearchParams(location.search).get("code"); if (q) { inp.value = q; check(); }
+})();
+</script>
+</body>
+</html>
