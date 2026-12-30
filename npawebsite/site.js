@@ -7,7 +7,7 @@ window.SITE = {
   tools: {
     migration: "../",                            // NPA IM Migration System (the sign-in gate at the site root)
     cascade:   "../status-cascade/",             // AGOL Status Cascade
-    //validator: "../validator/",                  // Feature Layer Validator
+    validator: "../validator/",                  // Feature Layer Validator
     daily:     "../daily-dashboard/"             // Daily Teams Dashboard
   },
   notebooks: {
